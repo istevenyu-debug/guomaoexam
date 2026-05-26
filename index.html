@@ -14,6 +14,14 @@
 .login-title{font-size:20px;font-weight:700;color:var(--accent);margin-bottom:4px;}
 .login-sub{font-size:13px;color:var(--text3);margin-bottom:28px;}
 .login-note{font-size:11px;color:var(--text3);margin-top:16px;line-height:1.7;}
+.password-field{position:relative;}
+.password-field .form-input{padding-right:44px;}
+.password-toggle{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:32px;height:32px;border:0;background:transparent;color:var(--text3);cursor:pointer;font-size:16px;line-height:1;border-radius:6px;}
+.password-toggle:hover{background:var(--surface2);color:var(--text);}
+.login-message{display:none;margin:0 0 12px;padding:10px 12px;border-radius:var(--radius-sm);font-size:12px;line-height:1.6;text-align:left;}
+.login-message.error{display:block;background:var(--danger-light);color:var(--danger);}
+.login-message.ok{display:block;background:var(--accent-light);color:var(--accent);}
+.email-assist{font-size:11px;color:var(--text3);line-height:1.6;margin-top:5px;}
 </style>
 </head>
 <body>
@@ -23,21 +31,28 @@
     <div class="login-logo">📚</div>
     <div class="login-title">國貿丙檢練習平台</div>
     <div class="login-sub">國際貿易實務學科線上練習</div>
+    <div id="login-message" class="login-message"></div>
 
     <div class="form-row" style="text-align:left;">
       <label class="form-label">Email</label>
-      <input class="form-input" id="email" type="email" placeholder="student@example.com">
+      <input class="form-input" id="email" type="email" placeholder="請輸入老師提供的完整 Email" autocomplete="email" inputmode="email">
+      <div class="email-assist" id="email-assist">201 / 202 / 203 本校學生請用 @cloud.ssvs.tp.edu.tw；友校與社青可使用自己的 Email。</div>
     </div>
     <div class="form-row" style="text-align:left;">
       <label class="form-label">密碼</label>
-      <input class="form-input" id="password" type="password" placeholder="請輸入密碼">
+      <div class="password-field">
+        <input class="form-input" id="password" type="password" placeholder="請輸入密碼">
+        <button class="password-toggle" id="password-toggle" type="button" aria-label="顯示密碼" title="顯示密碼">&#128065;</button>
+      </div>
     </div>
     <button class="btn btn-primary" id="email-login-btn" style="width:100%;">使用 Email + 密碼登入</button>
-    <button class="btn" id="reset-password-btn" style="width:100%;margin-top:8px;">忘記密碼 / 首次設定密碼</button>
+    <button class="btn" id="google-login-btn" style="width:100%;margin-top:8px;">老師使用 Google 登入</button>
+    <button class="btn" id="create-account-btn" style="width:100%;margin-top:8px;">首次使用：啟用帳號並填資料</button>
+    <button class="btn" id="reset-password-btn" style="width:100%;margin-top:8px;">忘記密碼 / 無法登入</button>
 
     <div class="login-note">
-      學生請使用 Email + 密碼登入。<br>
-      若第一次設定密碼，請先輸入 Email 再點「忘記密碼 / 首次設定密碼」。
+      第一次使用請輸入 Email 與啟用碼，再按「首次使用」。<br>
+      啟用碼通常是 Email 的 @ 前字串。
     </div>
 
     <!-- 開發者模式：點 LOGO 5下才出現 -->
@@ -57,7 +72,9 @@
 <script>
 // 點 LOGO 5下才顯示開發者模式
 let clickCount = 0;
+const isLocalDev = ["localhost", "127.0.0.1"].includes(location.hostname);
 document.querySelector('.login-logo').addEventListener('click', () => {
+  if (!isLocalDev) return;
   clickCount++;
   if (clickCount >= 3) {
     document.getElementById('dev-panel').style.display = 'block';
@@ -65,12 +82,29 @@ document.querySelector('.login-logo').addEventListener('click', () => {
   }
 });
 
-// 網址加 ?dev 直接開啟開發者面板
-if (new URLSearchParams(location.search).get('dev') !== null) {
+// 本機網址加 ?dev 直接開啟開發者面板；?dev=teacher 可直接進老師端
+const devParam = new URLSearchParams(location.search).get('dev');
+if (isLocalDev && devParam === 'teacher') {
+  devLogin('teacher');
+}
+if (isLocalDev && devParam !== null) {
   document.getElementById('dev-panel').style.display = 'block';
 }
 
+document.getElementById('password-toggle').addEventListener('click', () => {
+  const input = document.getElementById('password');
+  const btn = document.getElementById('password-toggle');
+  const willShow = input.type === 'password';
+  input.type = willShow ? 'text' : 'password';
+  btn.setAttribute('aria-label', willShow ? '隱藏密碼' : '顯示密碼');
+  btn.setAttribute('title', willShow ? '隱藏密碼' : '顯示密碼');
+});
+
 function devLogin(type) {
+  if (!isLocalDev) {
+    alert("開發者預覽模式只能在本機使用。正式網站請使用 Email + 密碼登入。");
+    return;
+  }
   if (type === 'teacher') {
     sessionStorage.setItem('devMode', JSON.stringify({
       role: 'teacher', name: '陳老師', email: 'istevenyu@gmail.com'
@@ -102,7 +136,7 @@ function devLogin(type) {
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getAuth, signInWithEmailAndPassword, sendPasswordResetEmail, onAuthStateChanged, signOut }
+import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, onAuthStateChanged, signOut, GoogleAuthProvider, signInWithPopup }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, collection, query, where, getDocs, limit, setDoc }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
@@ -110,11 +144,15 @@ import { firebaseConfig, TEACHER_EMAIL } from "./js/config.js";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+auth.languageCode = "zh-TW";
 const db = getFirestore(app);
+const googleProvider = new GoogleAuthProvider();
+const rememberedEmailKey = "guomao:lastEmail";
 
 // 監聽登入狀態
 onAuthStateChanged(auth, async (user) => {
   if (!user) return;
+  rememberEmail(user.email);
 
   // 老師直接進老師端
   if (user.email === TEACHER_EMAIL) {
@@ -154,27 +192,168 @@ async function resolveUserProfile(user) {
   return data;
 }
 
+function showLoginMessage(message, type = "error") {
+  const el = document.getElementById("login-message");
+  el.textContent = message;
+  el.className = `login-message ${type}`;
+}
+
+function clearLoginMessage() {
+  const el = document.getElementById("login-message");
+  el.textContent = "";
+  el.className = "login-message";
+}
+
+const emailInput = document.getElementById("email");
+const passwordInput = document.getElementById("password");
+loadRememberedEmail();
+
+emailInput.addEventListener("blur", () => {
+  const normalized = normalizeEmail(emailInput.value);
+  if (normalized !== emailInput.value) emailInput.value = normalized;
+  updateEmailAssist(normalized);
+});
+
+emailInput.addEventListener("input", () => updateEmailAssist(normalizeEmail(emailInput.value)));
+
+function loadRememberedEmail() {
+  const remembered = normalizeEmail(localStorage.getItem(rememberedEmailKey));
+  if (!remembered || validateEmail(remembered)) return;
+  emailInput.value = remembered;
+  updateEmailAssist(remembered);
+  passwordInput.focus();
+}
+
+function rememberEmail(email) {
+  const normalized = normalizeEmail(email);
+  if (!normalized || validateEmail(normalized)) return;
+  localStorage.setItem(rememberedEmailKey, normalized);
+}
+
+function normalizeEmail(value) {
+  return String(value || "")
+    .trim()
+    .replace(/[＠]/g, "@")
+    .replace(/[。．｡]/g, ".")
+    .replace(/\s+/g, "")
+    .toLowerCase();
+}
+
+function updateEmailAssist(email) {
+  const el = document.getElementById("email-assist");
+  if (!email) {
+    el.textContent = "201 / 202 / 203 本校學生請用 @cloud.ssvs.tp.edu.tw；友校與社青可使用自己的 Email。";
+    return;
+  }
+  const issue = validateEmail(email);
+  el.textContent = issue || emailHint(email);
+}
+
+function validateEmail(email) {
+  if (!email) return "請輸入 Email。";
+  if (/[^\x20-\x7E]/.test(email)) return "Email 不能包含中文或全形字元，請確認是否貼錯。";
+  if ((email.match(/@/g) || []).length !== 1) return "Email 只能有一個 @。";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Email 格式不完整，請確認 @ 與網域。";
+  const [local, domain] = email.split("@");
+  if (!local || !domain) return "Email 格式不完整。";
+  if (local.startsWith(".") || local.endsWith(".") || local.includes("..")) return "Email 的 @ 前字串看起來不正確。";
+  if (domain.startsWith(".") || domain.endsWith(".") || domain.includes("..")) return "Email 網域看起來不正確。";
+  return "";
+}
+
+function emailHint(email) {
+  const domain = email.split("@")[1] || "";
+  if (domain === "cloud.ssvs.tp.edu.tw") return "已偵測為學校 Email，請確認 @ 前面的帳號是否正確。";
+  if (domain.endsWith("ssvs.tp.edu.tw")) return "請確認老師提供的是不是 cloud.ssvs.tp.edu.tw 這組學校信箱。";
+  return "請確認這就是老師提供的完整 Email。";
+}
+
+function readEmailOrShowError() {
+  const normalized = normalizeEmail(emailInput.value);
+  emailInput.value = normalized;
+  const issue = validateEmail(normalized);
+  if (issue) {
+    showLoginMessage(issue + " 已輸入的內容會保留，請修正後再試。");
+    emailInput.focus();
+    return null;
+  }
+  return normalized;
+}
+
 document.getElementById("email-login-btn").addEventListener("click", async () => {
-  const email = document.getElementById("email").value.trim();
+  const email = readEmailOrShowError();
   const password = document.getElementById("password").value;
-  if (!email || !password) { alert("請輸入 Email 與密碼"); return; }
+  if (!email) return;
+  if (!password) { showLoginMessage("請輸入密碼。已輸入的 Email 會保留，可按眼睛確認密碼。"); return; }
   try {
+    clearLoginMessage();
+    document.getElementById("email-login-btn").disabled = true;
     await signInWithEmailAndPassword(auth, email, password);
+    rememberEmail(email);
   } catch(e) {
-    alert("登入失敗：" + e.message);
+    showLoginMessage("登入資料尚未通過，請先按眼睛確認密碼是否正確。若是第一次使用，請按「首次使用：啟用帳號並填資料」。");
+  } finally {
+    document.getElementById("email-login-btn").disabled = false;
+  }
+});
+
+document.getElementById("google-login-btn").addEventListener("click", async () => {
+  try {
+    clearLoginMessage();
+    document.getElementById("google-login-btn").disabled = true;
+    const result = await signInWithPopup(auth, googleProvider);
+    rememberEmail(result.user?.email);
+  } catch(e) {
+    showLoginMessage("Google 登入失敗：" + friendlyAuthMessage(e));
+  } finally {
+    document.getElementById("google-login-btn").disabled = false;
+  }
+});
+
+document.getElementById("create-account-btn").addEventListener("click", async () => {
+  const email = readEmailOrShowError();
+  const password = document.getElementById("password").value;
+  if (!email) return;
+  if (!password) { showLoginMessage("請輸入要設定的密碼。已輸入的 Email 會保留。"); return; }
+  if (password.length < 6) { showLoginMessage("密碼至少需要 6 個字元。可按眼睛確認剛剛輸入的內容。"); return; }
+  try {
+    clearLoginMessage();
+    document.getElementById("create-account-btn").disabled = true;
+    await createUserWithEmailAndPassword(auth, email, password);
+    rememberEmail(email);
+  } catch(e) {
+    if (e.code === "auth/email-already-in-use") {
+      showLoginMessage("這個 Email 已啟用過，請直接登入；若不確定密碼，請按「忘記密碼 / 無法登入」取得協助。");
+    } else {
+      showLoginMessage("建立登入帳號失敗：" + friendlyAuthMessage(e));
+    }
+  } finally {
+    document.getElementById("create-account-btn").disabled = false;
   }
 });
 
 document.getElementById("reset-password-btn").addEventListener("click", async () => {
-  const email = document.getElementById("email").value.trim();
-  if (!email) { alert("請先輸入 Email"); return; }
+  const email = readEmailOrShowError();
+  if (!email) return;
+  const defaultPassword = email.includes("@") ? email.split("@")[0] : "";
   try {
+    clearLoginMessage();
     await sendPasswordResetEmail(auth, email);
-    alert("已寄出密碼設定/重設信，請至信箱操作。");
+    showLoginMessage(`已送出登入協助。你也可以先試啟用碼：${defaultPassword || "Email 的 @ 前字串"}。若仍無法進入，請老師在會員管理使用「密碼協助」。`, "ok");
   } catch(e) {
-    alert("寄送失敗：" + e.message);
+    showLoginMessage(`目前可先試啟用碼：${defaultPassword || "Email 的 @ 前字串"}。若仍無法進入，請老師在會員管理使用「密碼協助」。`);
   }
 });
+
+function friendlyAuthMessage(e) {
+  if (e.code === "auth/invalid-email") return "Email 格式不正確。";
+  if (e.code === "auth/invalid-credential" || e.code === "auth/wrong-password" || e.code === "auth/user-not-found") return "Email 或密碼不正確。";
+  if (e.code === "auth/email-already-in-use") return "這個 Email 已經建立過登入帳號。";
+  if (e.code === "auth/weak-password") return "密碼至少需要 6 個字元。";
+  if (e.code === "auth/too-many-requests") return "嘗試次數過多，請稍後再試。";
+  if (e.code === "auth/network-request-failed") return "網路連線失敗，請稍後再試。";
+  return e.message || "請稍後再試。";
+}
 </script>
 
 <!-- PWA -->

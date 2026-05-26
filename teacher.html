@@ -22,6 +22,7 @@
     <div class="user-pill">
       <div class="avatar">師</div>
       <span id="teacher-name"></span>
+      <button class="btn btn-sm" onclick="changePassword()" style="margin-left:8px;">變更密碼</button>
     </div>
   </div>
 
@@ -29,25 +30,26 @@
   <div class="navbar">
 
     <!-- 命題系統 -->
-    <button class="nav-group-btn" onclick="showPanel('upload')" id="nb-upload">📤 上傳題目</button>
-    <button class="nav-group-btn" onclick="showPanel('review')" id="nb-review">🔍 審核題目</button>
-    <button class="nav-group-btn" onclick="showPanel('published')" id="nb-published">📋 已發布</button>
-    <button class="nav-group-btn" onclick="showPanel('small-quiz')" id="nb-small-quiz">🧪 小考製卷</button>
+    <button class="nav-group-btn" onclick="window.showPanel('upload')" id="nb-upload">📤 上傳題目</button>
+    <button class="nav-group-btn" onclick="window.showPanel('bank-list')" id="nb-bank-list">🗂️ 題庫列表</button>
+    <button class="nav-group-btn" onclick="window.showPanel('review')" id="nb-review">🔍 審核題目</button>
+    <button class="nav-group-btn" onclick="window.showPanel('published')" id="nb-published">📋 已發布</button>
+    <button class="nav-group-btn" onclick="window.showPanel('small-quiz')" id="nb-small-quiz">🧪 小考製卷</button>
 
     <div class="nav-divider-v"></div>
 
     <!-- 會員系統 -->
-    <button class="nav-group-btn" onclick="showPanel('stu-list')" id="nb-stu-list">👥 學生名單</button>
-    <button class="nav-group-btn" onclick="showPanel('stu-pending')" id="nb-stu-pending">⏳ 待審核</button>
-    <button class="nav-group-btn" onclick="showPanel('stu-public')" id="nb-stu-public">💼 社會人士</button>
-    <button class="nav-group-btn" onclick="showPanel('stu-disabled')" id="nb-stu-disabled">🚫 停權管理</button>
-    <button class="nav-group-btn" onclick="showPanel('pwd-setup')" id="nb-pwd-setup">🔐 密碼設定信</button>
+    <button class="nav-group-btn" onclick="window.showPanel('stu-list')" id="nb-stu-list">👥 學生名單</button>
+    <button class="nav-group-btn" onclick="window.showPanel('stu-pending')" id="nb-stu-pending">⏳ 待審核</button>
+    <button class="nav-group-btn" onclick="window.showPanel('stu-public')" id="nb-stu-public">💼 社會人士</button>
+    <button class="nav-group-btn" onclick="window.showPanel('stu-disabled')" id="nb-stu-disabled">🚫 停權管理</button>
+    <button class="nav-group-btn" onclick="window.showPanel('pwd-setup')" id="nb-pwd-setup">🔐 密碼設定信</button>
 
     <div class="nav-divider-v"></div>
 
     <!-- 成績系統 -->
-    <button class="nav-group-btn" onclick="showPanel('scores')" id="nb-scores">🏆 成績冊</button>
-    <button class="nav-group-btn" onclick="showPanel('stats')" id="nb-stats">📉 錯題統計</button>
+    <button class="nav-group-btn" onclick="window.showPanel('scores')" id="nb-scores">🏆 成績冊</button>
+    <button class="nav-group-btn" onclick="window.showPanel('stats')" id="nb-stats">📉 錯題統計</button>
 
     <button class="nav-logout" onclick="doLogout()">🚪 登出</button>
   </div>
@@ -65,23 +67,32 @@
     <!-- 命題系統：上傳題目 -->
     <div class="panel" id="panel-upload">
       <div class="card">
-        <div class="card-head"><div><div class="card-title">上傳題目</div><div class="card-sub">選擇章節與班級，預覽確認後發布</div></div></div>
-        <div class="form-row"><label class="form-label">題卷名稱</label><input class="form-input" id="qname" placeholder="例：Ch17 匯票與貨運單據 第一回"></div>
-        <div class="form-row"><label class="form-label">指定班級</label>
-          <select class="form-select" id="qclass">
+        <div class="card-head"><div><div class="card-title">上傳題庫</div><div class="card-sub">Ch17 / Ch18 維持內建；新題目請用 Word 範本上傳到資料庫</div></div></div>
+        <div class="form-row"><label class="form-label">新題庫章節</label><input class="form-input" id="qb-chapter" placeholder="例：Ch19 信用狀交易"></div>
+        <div class="form-row"><label class="form-label">題庫名稱</label><input class="form-input" id="qb-name" list="qb-name-history" placeholder="例：Ch19 第一批題庫"><datalist id="qb-name-history"></datalist></div>
+        <div class="form-row"><label class="form-label">發布班級</label>
+          <select class="form-select" id="qb-class">
             <option value="">— 選擇班級 —</option>
-            <option>201</option><option>202</option><option>203</option><option>全部班級</option>
+            <option>201</option><option>202</option><option>203</option><option>友校</option><option>全部班級</option>
           </select>
         </div>
-        <div class="form-row"><label class="form-label">選擇章節</label>
-          <select class="form-select" id="qchapter">
-            <option value="">— 選擇章節 —</option>
-            <option>Ch17 匯票與貨運單據</option>
-            <option>Ch18 進出口結匯</option>
-          </select>
+        <div class="form-row">
+          <label class="form-label">Word 題庫檔（.docx）</label>
+          <input class="form-input" id="qb-file" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+          <div style="font-size:12px;color:var(--text3);line-height:1.7;margin-top:6px;">
+            格式：題號、A-D 選項、答案、詳解。例：1. 題目 / A. 選項 / 答案：C / 詳解：...
+          </div>
+        </div>
+        <div class="form-row">
+          <label class="form-label">共同參考圖（選填）</label>
+          <input class="form-input" id="qb-shared-image" type="file" accept="image/png,image/jpeg,image/webp">
+          <div style="font-size:12px;color:var(--text3);line-height:1.7;margin-top:6px;">
+            若這批題目共用同一張圖，請在這裡上傳；學生練習每一題都會顯示，可在手機點圖放大。
+          </div>
         </div>
         <div style="text-align:right;margin-top:4px;">
-          <button class="btn btn-primary" onclick="previewQuiz()">預覽題目與詳解 →</button>
+          <button class="btn" onclick="downloadWordTemplate()">下載可貼到 Word 的範例</button>
+          <button class="btn btn-primary" onclick="previewQuestionBankUpload()">解析並預覽 →</button>
         </div>
         <div id="ustatus" style="display:none;margin-top:10px;"></div>
       </div>
@@ -93,13 +104,13 @@
         目前沒有待審核的題卷<br><span style="font-size:12px;">請先至「上傳題目」選擇章節</span>
       </div>
       <div id="has-pending" style="display:none;">
-        <div class="pending-notice">⚠️ 請確認以下題目與詳解正確無誤，確認後學生才能看到。</div>
+        <div class="pending-notice" id="pending-notice">⚠️ 請確認以下題目與詳解正確無誤，確認後學生才能看到。</div>
         <div class="card">
           <div class="card-head">
             <div><div class="card-title" id="prev-title"></div><div class="card-sub" id="prev-meta"></div></div>
             <div style="display:flex;gap:8px;">
               <button class="btn btn-sm" onclick="cancelPending()">捨棄</button>
-              <button class="btn btn-primary btn-sm" onclick="publishQuiz()">確認發布 →</button>
+              <button class="btn btn-primary btn-sm" id="publish-review-btn" onclick="publishQuiz()">確認發布 →</button>
             </div>
           </div>
           <div id="prev-qs"></div>
@@ -115,15 +126,32 @@
       </div>
     </div>
 
+    <!-- 命題系統：題庫列表 -->
+    <div class="panel" id="panel-bank-list">
+      <div class="card">
+        <div class="card-head">
+          <div><div class="card-title">題庫列表</div><div class="card-sub">題庫是材料；發布後學生才會看到 10題練習與考全部</div></div>
+          <button class="btn btn-sm" onclick="window.showPanel('upload')">上傳新題庫</button>
+        </div>
+        <div class="filter-bar" id="bank-subject-filter" style="margin-bottom:12px;">
+          <span class="filter-label">分類：</span>
+          <button class="filter-btn on" id="bank-subject-all" onclick="pickBankSubjectFilter('all')">全部</button>
+          <button class="filter-btn" id="bank-subject-academic" onclick="pickBankSubjectFilter('academic')">學科</button>
+          <button class="filter-btn" id="bank-subject-skill" onclick="pickBankSubjectFilter('skill')">術科</button>
+        </div>
+        <div id="bank-list-content"><div style="font-size:13px;color:var(--text3);text-align:center;padding:20px;">載入中...</div></div>
+      </div>
+    </div>
+
     <!-- 命題系統：小考製卷 -->
     <div class="panel" id="panel-small-quiz">
       <div class="card">
         <div class="card-head"><div><div class="card-title">小考製卷</div><div class="card-sub">從目前題庫勾選題目並自動抽題，確認後發布給學生</div></div></div>
-        <div class="form-row"><label class="form-label">小考名稱</label><input class="form-input" id="sq-name" placeholder="例：Ch17 小考 01"></div>
+        <div class="form-row"><label class="form-label">小考名稱</label><input class="form-input" id="sq-name" list="sq-name-history" placeholder="例：Ch17 小考 01"><datalist id="sq-name-history"></datalist></div>
         <div class="form-row"><label class="form-label">指定班級</label>
           <select class="form-select" id="sq-class">
             <option value="">— 選擇班級 —</option>
-            <option>201</option><option>202</option><option>203</option><option>全部班級</option>
+            <option>201</option><option>202</option><option>203</option><option>友校</option><option>全部班級</option>
           </select>
         </div>
         <div class="form-row"><label class="form-label">題數</label><input class="form-input" id="sq-count" type="number" min="1" placeholder="例：10"></div>
@@ -148,15 +176,35 @@
     <div class="panel" id="panel-stu-list">
       <div class="filter-bar">
         <span class="filter-label">班級：</span>
-        <button class="filter-btn on" onclick="filterStu(this,'')">全部</button>
-        <button class="filter-btn" onclick="filterStu(this,'201')">201</button>
+        <button class="filter-btn on" onclick="filterStu(this,'201')">201</button>
         <button class="filter-btn" onclick="filterStu(this,'202')">202</button>
         <button class="filter-btn" onclick="filterStu(this,'203')">203</button>
+        <button class="filter-btn" onclick="filterStu(this,'友校')">友校</button>
+        <button class="filter-btn" onclick="filterStu(this,'社青')">社青</button>
+      </div>
+      <div class="card" style="padding:14px 16px;">
+        <div class="card-head">
+          <div>
+            <div class="card-title">舊會員通知</div>
+            <div class="card-sub">複製 Email 名單與登入方式說明，再用 Gmail 或學校信箱寄出</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+            <button class="btn btn-sm" onclick="copyMemberEmails()">複製會員 Email</button>
+            <button class="btn btn-sm" onclick="copyLoginNotice()">複製通知文字</button>
+            <button class="btn btn-sm btn-primary" onclick="openLoginNoticeMail()">開啟寄信草稿</button>
+          </div>
+        </div>
       </div>
       <div class="card" style="padding:14px 16px;">
         <div class="card-head">
           <div class="card-title">學生名單</div>
           <div id="stu-count" style="font-size:12px;color:var(--text3);"></div>
+        </div>
+        <div class="member-tool-row">
+          <button class="btn btn-sm" onclick="showAllMembers()">全部會員</button>
+          <input class="form-input member-search-input" id="member-search" placeholder="查詢姓名、學號或 Email" onkeydown="if(event.key==='Enter') searchMember()">
+          <button class="btn btn-sm btn-primary" onclick="searchMember()">查詢</button>
+          <button class="btn btn-sm" onclick="clearMemberSearch()">清除</button>
         </div>
         <div id="stu-list-content"><div style="font-size:13px;color:var(--text3);text-align:center;padding:20px;">載入中...</div></div>
       </div>
@@ -220,10 +268,11 @@
         <button class="filter-btn on" id="sc-btn-201" onclick="pickScoreClass(this,'201')">201</button>
         <button class="filter-btn" id="sc-btn-202" onclick="pickScoreClass(this,'202')">202</button>
         <button class="filter-btn" id="sc-btn-203" onclick="pickScoreClass(this,'203')">203</button>
-        <button class="filter-btn" onclick="pickScoreClass(this,'public')" style="margin-left:12px;border-style:dashed;">💼 社會人士</button>
+        <button class="filter-btn" onclick="pickScoreClass(this,'友校')">友校</button>
+        <button class="filter-btn" onclick="pickScoreClass(this,'社青')">社青</button>
       </div>
       <div class="card" style="padding:14px 16px;">
-        <div class="card-head"><div class="card-title">成績冊</div><div class="card-sub">考全部・10題練習各別統計</div></div>
+        <div class="card-head"><div><div class="card-title">成績冊</div><div class="card-sub">全班個別成績、小考 / 模考與班級統計</div></div></div>
         <div id="scores-content"><div style="font-size:13px;color:var(--text3);text-align:center;padding:20px;">載入中...</div></div>
       </div>
     </div>
@@ -235,9 +284,14 @@
         <button class="filter-btn on" onclick="pickStatClass(this,'201')">201</button>
         <button class="filter-btn" onclick="pickStatClass(this,'202')">202</button>
         <button class="filter-btn" onclick="pickStatClass(this,'203')">203</button>
+        <button class="filter-btn" onclick="pickStatClass(this,'友校')">友校</button>
+        <button class="filter-btn" onclick="pickStatClass(this,'社青')">社青</button>
       </div>
       <div class="filter-bar" id="stat-chapter-bar" style="display:none;">
-        <span class="filter-label">章節：</span>
+        <span class="filter-label">題卷：</span>
+        <select class="form-select" id="stat-quiz-select" style="max-width:360px;" onchange="pickStatQuiz(this.value)">
+          <option value="">全部題卷</option>
+        </select>
       </div>
       <div class="stat-grid" id="stat4"></div>
       <div class="card" style="padding:14px 16px;">
@@ -255,7 +309,7 @@
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getAuth, onAuthStateChanged, signOut, updatePassword, reauthenticateWithCredential, EmailAuthProvider, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, collection, addDoc, getDocs,
   query, where, orderBy, updateDoc, serverTimestamp, deleteDoc }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
@@ -270,32 +324,133 @@ const OPTS = ['A','B','C','D'];
 const DOWNLOAD_TYPE_LABELS = {
   paper: "題目卷",
   answer_explanation: "答案詳解",
-  full: "題目答案詳解"
+  full: "題目答案詳解",
+  interleaved: "逐題答案詳解"
 };
+const OPTION_LABEL_PATTERN = "(?:[（(]\\s*)?([A-Da-dＡ-Ｄａ-ｄ])(?:\\s*[）)]|[.、．)])";
+const isLocalDev = ["localhost", "127.0.0.1"].includes(location.hostname);
 let publishedQuizzes = [];
-let stuFilterClass = '';
+let dbQuestionBanks = [];
+let stuFilterClass = '201';
+let memberListMode = 'class';
+let memberSearchTerm = '';
 let statClass = '201';
 let selectedStatQuiz = '';
+let statSubjectFilter = 'all';
+let selectedScoreQuiz = '';
+let scoreSubjectFilter = 'all';
 let generatedSmallQuiz = null;
+let preselectSmallQuizBankKey = '';
+let isDevSession = false;
+let bankSubjectFilter = "all";
+let scoreRefreshTimer = null;
+let scoreLastResultTime = 0;
+let scoreLastRefreshAt = null;
 
 // ======== 登入驗證 ========
 onAuthStateChanged(auth, async (user) => {
   // 開發者模式
   const devData = sessionStorage.getItem('devMode');
-  if (devData && new URLSearchParams(location.search).get('dev')) {
+  if (isLocalDev && devData && new URLSearchParams(location.search).get('dev')) {
+    isDevSession = true;
     const dev = JSON.parse(devData);
     document.getElementById("teacher-name").textContent = dev.name;
-    await loadPublishedQuizzes();
+    publishedQuizzes = [];
     return;
   }
+  if (!isLocalDev && devData) sessionStorage.removeItem('devMode');
   if (!user || user.email !== TEACHER_EMAIL) {
     window.location.href = "index.html"; return;
   }
+  isDevSession = false;
   document.getElementById("teacher-name").textContent = user.displayName || user.email;
   await loadPublishedQuizzes();
 });
 
 window.doLogout = async () => { await signOut(auth); window.location.href = "index.html"; };
+
+window.changePassword = async () => {
+  const user = auth.currentUser;
+  if (!user?.email) { alert("請先登入後再變更密碼。"); return; }
+  await requestPasswordChange(user);
+};
+
+function requestPasswordChange(user) {
+  return new Promise(resolve => {
+    const wrap = document.createElement("div");
+    wrap.className = "account-dialog-backdrop";
+    wrap.innerHTML = `
+      <div class="account-dialog">
+        <div class="account-dialog-title">設定自己的登入密碼</div>
+        <div class="account-dialog-sub">歡迎進入平台。請先把啟用碼換成自己記得住的密碼，完成後就可以開始練習。</div>
+        <div class="login-message" id="acct-error"></div>
+        <div class="form-row">
+          <label class="form-label">目前啟用碼 / 目前密碼</label>
+          <div class="account-password-field"><input class="form-input" id="acct-current-pass" type="password" autocomplete="current-password"><button class="account-password-toggle" type="button" data-target="acct-current-pass" aria-label="顯示目前密碼" title="顯示密碼">&#128065;</button></div>
+        </div>
+        <div class="form-row">
+          <label class="form-label">設定新密碼</label>
+          <div class="account-password-field"><input class="form-input" id="acct-new-pass" type="password" autocomplete="new-password"><button class="account-password-toggle" type="button" data-target="acct-new-pass" aria-label="顯示新密碼" title="顯示密碼">&#128065;</button></div>
+        </div>
+        <div class="form-row">
+          <label class="form-label">再輸入一次新密碼</label>
+          <div class="account-password-field"><input class="form-input" id="acct-confirm-pass" type="password" autocomplete="new-password"><button class="account-password-toggle" type="button" data-target="acct-confirm-pass" aria-label="顯示確認密碼" title="顯示密碼">&#128065;</button></div>
+        </div>
+        <div class="account-dialog-actions">
+          <button class="btn" id="acct-cancel">我再確認一下</button>
+          <button class="btn btn-primary" id="acct-save">完成設定</button>
+        </div>
+      </div>`;
+    document.body.appendChild(wrap);
+    const errorEl = wrap.querySelector("#acct-error");
+    const showError = msg => {
+      errorEl.textContent = msg;
+      errorEl.className = "login-message error";
+    };
+    const close = value => { wrap.remove(); resolve(value); };
+    wrap.querySelectorAll(".account-password-toggle").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const input = wrap.querySelector("#" + btn.dataset.target);
+        const willShow = input.type === "password";
+        input.type = willShow ? "text" : "password";
+        btn.setAttribute("aria-label", willShow ? "隱藏密碼" : "顯示密碼");
+        btn.setAttribute("title", willShow ? "隱藏密碼" : "顯示密碼");
+      });
+    });
+    wrap.querySelector("#acct-cancel").addEventListener("click", () => close(null));
+    wrap.querySelector("#acct-save").addEventListener("click", async () => {
+      const currentPassword = wrap.querySelector("#acct-current-pass").value;
+      const newPassword = wrap.querySelector("#acct-new-pass").value;
+      const confirmPassword = wrap.querySelector("#acct-confirm-pass").value;
+      if (!currentPassword || !newPassword || !confirmPassword) { showError("請把三個欄位都填好。剛剛輸入的內容會保留，可以按眼睛慢慢確認。"); return; }
+      if (newPassword.length < 6) { showError("新密碼請至少 6 個字元。換成自己記得住的密碼後，下次登入會更順手。"); return; }
+      if (newPassword !== confirmPassword) { showError("兩次新密碼還不一樣，請再確認一次；剛剛輸入的內容會保留。"); return; }
+      try {
+        wrap.querySelector("#acct-save").disabled = true;
+        const credential = EmailAuthProvider.credential(user.email, currentPassword);
+        await reauthenticateWithCredential(user, credential);
+        await updatePassword(user, newPassword);
+        alert("密碼已設定完成，下次請使用新密碼登入。");
+        close(true);
+      } catch(e) {
+        showError("目前還沒有完成設定：" + friendlyAuthError(e) + " 剛剛輸入的內容會保留，可以按眼睛確認啟用碼或目前密碼。");
+      } finally {
+        const saveBtn = wrap.querySelector("#acct-save");
+        if (saveBtn) saveBtn.disabled = false;
+      }
+    });
+    wrap.querySelector("#acct-current-pass").focus();
+  });
+}
+
+function friendlyAuthError(e) {
+  if (e.code === "auth/invalid-credential" || e.code === "auth/wrong-password") return "目前密碼還沒通過。";
+  if (e.code === "auth/user-not-found" || e.code === "auth/invalid-email") return "Email 格式可能需要再確認。";
+  if (e.code === "auth/weak-password") return "新密碼請至少 6 個字元。";
+  if (e.code === "auth/too-many-requests") return "剛剛嘗試次數比較多，請稍等一下再試。";
+  return "請再確認一次。";
+}
+
 
 // ======== 導覽 ========
 window.toggleGroup = (id) => {
@@ -317,8 +472,11 @@ window.showPanel = (id) => {
   document.querySelectorAll(".nav-group-btn").forEach(b => b.classList.remove("on"));
   const nb = document.getElementById("nb-" + id);
   if (nb) nb.classList.add("on");
+  if (id === "scores") startScoreAutoCheck();
+  else stopScoreAutoCheck();
   // 載入對應資料
   if (id === "published") renderPublished();
+  if (id === "bank-list") renderQuestionBankList();
   if (id === "stu-list") renderStuList();
   if (id === "stu-pending") renderPending();
   if (id === "stu-public") renderPublicList();
@@ -327,19 +485,552 @@ window.showPanel = (id) => {
   if (id === "scores") renderScores();
   if (id === "stats") renderStats();
   if (id === "review") renderReview();
+  if (id === "upload") refreshUploadNameSuggestions();
   if (id === "small-quiz") renderSmallQuizPanel();
 };
 
-function renderSmallQuizPanel() {
-  const banks = Object.entries(BUILTIN_BANKS);
-  document.getElementById("sq-bank-list").innerHTML = banks.map(([chapter, questions]) => `
+async function renderSmallQuizPanel() {
+  await Promise.all([loadQuestionBanks(), loadPublishedQuizzes()]);
+  refreshQuizNameSuggestions();
+  const banks = getAllQuestionBanks();
+  document.getElementById("sq-bank-list").innerHTML = banks.map(bank => `
     <label style="display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:8px;padding:8px 10px;cursor:pointer;">
-      <input type="checkbox" class="sq-bank" value="${chapter}">
-      <span style="font-size:13px;">${chapter}</span>
-      <span style="margin-left:auto;font-size:12px;color:var(--text3);">${questions.length} 題</span>
+      <input type="checkbox" class="sq-bank" value="${escapeAttr(bank.key)}">
+      <span style="font-size:13px;">${escapeHtml(bank.bankName || bank.chapter)}</span>
+      <span style="font-size:11px;color:var(--text3);">${bank.source === "builtin" ? "內建" : "資料庫"}</span>
+      <span style="margin-left:auto;font-size:12px;color:var(--text3);">${bank.questions.length} 題</span>
     </label>
   `).join('');
+  if (preselectSmallQuizBankKey) {
+    const checkbox = [...document.querySelectorAll(".sq-bank")].find(c => c.value === preselectSmallQuizBankKey);
+    if (checkbox) checkbox.checked = true;
+    const bank = getQuestionBank(preselectSmallQuizBankKey);
+    if (bank) {
+      document.getElementById("sq-name").value = `${bank.bankName || bank.chapter} 小考`;
+      document.getElementById("sq-class").value = bank.cls || "全部班級";
+      document.getElementById("sq-count").value = Math.min(10, bank.questions.length);
+    }
+    preselectSmallQuizBankKey = '';
+  }
 }
+
+async function loadQuestionBanks(force = false) {
+  if (dbQuestionBanks.length && !force) return;
+  if (isDevSession) { dbQuestionBanks = []; return; }
+  const snap = await getDocs(query(collection(db, "question_banks"), where("status", "==", "active")));
+  const groups = new Map();
+  snap.docs.forEach(d => {
+    const data = { id: d.id, ...d.data() };
+    const chapter = data.chapter || "未命名題庫";
+    const bankName = data.bankName || chapter;
+    const cls = data.cls || "全部班級";
+    const key = [chapter, bankName, cls].join("｜");
+    if (!groups.has(key)) groups.set(key, {
+      chapter, bankName, cls, questions: [], docIds: [],
+      sharedImageUrl: data.sharedImageUrl || "",
+      sharedImageAssetId: data.sharedImageAssetId || "",
+      sharedImageName: data.sharedImageName || "",
+      subjectType: data.subjectType || "",
+      groupMode: data.groupMode === true || data.groupMode === "true",
+      skillQuestionType: data.skillQuestionType || "",
+      shuffleWithinGroup: data.shuffleWithinGroup === true || data.shuffleWithinGroup === "true",
+      createdAt: data.createdAt || null,
+      updatedAt: data.updatedAt || null
+    });
+    const group = groups.get(key);
+    if (!group.subjectType && data.subjectType) group.subjectType = data.subjectType;
+    if (data.groupMode === true || data.groupMode === "true") group.groupMode = true;
+    if (!group.skillQuestionType && data.skillQuestionType) group.skillQuestionType = data.skillQuestionType;
+    if (data.shuffleWithinGroup === true || data.shuffleWithinGroup === "true") group.shuffleWithinGroup = true;
+    if (timeValue(data.updatedAt) > timeValue(group.updatedAt)) group.updatedAt = data.updatedAt;
+    if (timeValue(data.createdAt) > timeValue(group.createdAt)) group.createdAt = data.createdAt;
+    if (!group.sharedImageUrl && data.sharedImageUrl) {
+      group.sharedImageUrl = data.sharedImageUrl;
+      group.sharedImageAssetId = data.sharedImageAssetId || "";
+      group.sharedImageName = data.sharedImageName || "";
+    }
+    if (!group.sharedImageAssetId && data.sharedImageAssetId) group.sharedImageAssetId = data.sharedImageAssetId;
+    group.docIds.push(data.id);
+    group.questions.push({
+      id: data.id,
+      num: data.num,
+      text: data.text,
+      options: data.options || [],
+      answer: data.answer,
+      type: data.type || (Array.isArray(data.options) && data.options.length ? "choice" : "fill"),
+      answerText: data.answerText || "",
+      acceptedAnswers: data.acceptedAnswers || [],
+      gradingMode: data.gradingMode || "strict",
+      explain: data.explain || "",
+      questionGroup: data.questionGroup || null,
+      sharedImageUrl: data.sharedImageUrl || group.sharedImageUrl || "",
+      sharedImageAssetId: data.sharedImageAssetId || group.sharedImageAssetId || "",
+      sharedImageName: data.sharedImageName || group.sharedImageName || "",
+      subjectType: data.subjectType || group.subjectType || "",
+      groupMode: data.groupMode === true || data.groupMode === "true" || group.groupMode === true,
+      skillQuestionType: data.skillQuestionType || group.skillQuestionType || "",
+      shuffleWithinGroup: data.shuffleWithinGroup === true || data.shuffleWithinGroup === "true" || group.shuffleWithinGroup === true,
+      chapter,
+      bankName,
+      cls,
+      source: "db"
+    });
+  });
+  dbQuestionBanks = [...groups.values()].map(group => ({
+    key: "db:" + group.chapter + "|" + group.bankName + "|" + group.cls,
+    chapter: group.chapter,
+    bankName: group.bankName,
+    cls: group.cls,
+    source: "db",
+    sharedImageUrl: group.sharedImageUrl || "",
+    sharedImageAssetId: group.sharedImageAssetId || "",
+    sharedImageName: group.sharedImageName || "",
+    subjectType: group.subjectType || inferSubjectType({ bankName: group.bankName, chapter: group.chapter, questions: group.questions }),
+    groupMode: group.groupMode === true,
+    skillQuestionType: group.skillQuestionType || inferSkillQuestionType({ questions: group.questions }),
+    shuffleWithinGroup: group.shuffleWithinGroup === true,
+    createdAt: group.createdAt || null,
+    updatedAt: group.updatedAt || group.createdAt || null,
+    docIds: group.docIds,
+    questions: dedupeQuestions(group.questions).sort((a, b) => Number(a.num || 0) - Number(b.num || 0))
+  })).sort((a, b) => sortTimeDesc(a.updatedAt || a.createdAt, b.updatedAt || b.createdAt) || (a.chapter + a.bankName).localeCompare(b.chapter + b.bankName));
+}
+
+function getAllQuestionBanks() {
+  const builtins = Object.entries(BUILTIN_BANKS).map(([chapter, questions]) => ({
+    key: "builtin:" + chapter,
+    chapter,
+    bankName: chapter,
+    cls: "全部班級",
+    source: "builtin",
+    questions: questions.map(q => ({ ...q, chapter, source: "builtin" }))
+  }));
+  return [...builtins, ...dbQuestionBanks];
+}
+
+function getQuestionBank(key) {
+  return getAllQuestionBanks().find(b => b.key === key) || null;
+}
+
+async function refreshUploadNameSuggestions() {
+  await loadQuestionBanks();
+  renderDatalistOptions("qb-name-history", buildRecentNameOptions(
+    dbQuestionBanks,
+    bank => bank.bankName || bank.chapter,
+    bank => bank.updatedAt || bank.createdAt
+  ));
+}
+
+function refreshQuizNameSuggestions() {
+  renderDatalistOptions("sq-name-history", buildRecentNameOptions(
+    publishedQuizzes,
+    quiz => quiz.name,
+    quiz => quiz.updatedAt || quiz.createdAt
+  ));
+}
+
+function buildRecentNameOptions(items, getName, getTime) {
+  const map = new Map();
+  (items || []).forEach(item => {
+    const name = String(getName(item) || "").trim();
+    if (!name) return;
+    const time = timeValue(getTime(item));
+    const current = map.get(name);
+    if (!current || time > current.time) map.set(name, { name, time });
+  });
+  return [...map.values()]
+    .sort((a, b) => b.time - a.time || a.name.localeCompare(b.name))
+    .slice(0, 20)
+    .map(item => item.name);
+}
+
+function renderDatalistOptions(id, names) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.innerHTML = (names || []).map(name => `<option value="${escapeAttr(name)}"></option>`).join("");
+}
+
+function questionsForBankKey(key) {
+  const bank = getQuestionBank(key);
+  return bank ? dedupeQuestions(bank.questions).map(q => ({
+    ...q,
+    chapter: bank.chapter,
+    source: bank.source,
+    sharedImageUrl: q.sharedImageUrl || bank.sharedImageUrl || "",
+    sharedImageAssetId: q.sharedImageAssetId || bank.sharedImageAssetId || "",
+    sharedImageName: q.sharedImageName || bank.sharedImageName || ""
+  })) : [];
+}
+
+async function renderQuestionBankList() {
+  const el = document.getElementById("bank-list-content");
+  if (blockDevDataRead(el, "題庫列表")) return;
+  updateBankSubjectFilterButtons();
+  el.innerHTML = '<div style="font-size:13px;color:var(--text3);text-align:center;padding:20px;">載入中...</div>';
+  try {
+    await Promise.all([loadQuestionBanks(true), loadPublishedQuizzes()]);
+    const allBanks = getAllQuestionBanks();
+    const banks = allBanks.filter(bank => bankSubjectFilter === "all" || bankSubjectType(bank) === bankSubjectFilter);
+    if (!allBanks.length) {
+      el.innerHTML = '<div style="font-size:13px;color:var(--text3);text-align:center;padding:20px;">目前沒有題庫</div>';
+      return;
+    }
+    if (!banks.length) {
+      const emptyText = bankSubjectFilter === "skill" ? "目前沒有術科題庫" : "目前沒有學科題庫";
+      el.innerHTML = `<div style="font-size:13px;color:var(--text3);text-align:center;padding:20px;">${emptyText}</div>`;
+      return;
+    }
+    el.innerHTML = `<table class="q-table" style="width:100%">
+      <thead><tr><th>題庫</th><th>分類</th><th>來源</th><th>班級</th><th style="text-align:right;">題數</th><th>狀態</th><th style="text-align:center;">操作</th></tr></thead>
+      <tbody>${banks.map(renderQuestionBankRow).join("")}</tbody>
+    </table>`;
+  } catch (e) {
+    el.innerHTML = `<div style="color:var(--danger);text-align:center;padding:20px;">讀取失敗：${e.message}</div>`;
+  }
+}
+
+function renderQuestionBankRow(bank) {
+  const published = findPublishedQuizForBank(bank);
+  const mobilePublished = findPublishedMobileQuizForBank(bank);
+  const subjectType = bankSubjectType(bank);
+  const subjectBadge = subjectType === "skill" ? '<span class="badge badge-gray" style="color:var(--danger);border-color:var(--danger);">術科</span>' : '<span class="badge badge-blue">學科</span>';
+  const status = [
+    published ? '<span class="badge badge-lo">桌機已發布</span>' : '<span class="badge badge-gray">桌機未發布</span>',
+    mobilePublished ? '<span class="badge badge-blue" style="margin-left:4px;">手機已發布</span>' : ''
+  ].join('');
+  const imageMark = (bank.sharedImageUrl || bank.sharedImageAssetId) ? '<span class="badge badge-blue" style="margin-left:6px;">有圖</span>' : '';
+  const fillMark = hasFillQuestions(bank.questions) ? '<span class="badge badge-gray" style="margin-left:6px;color:var(--danger);border-color:var(--danger);">填充・限桌機</span>' : '';
+  return `<tr>
+    <td><div style="font-weight:600;">${escapeHtml(bank.bankName || bank.chapter)}${imageMark}${fillMark}</div><div style="font-size:12px;color:var(--text3);margin-top:2px;">${escapeHtml(bank.chapter)}</div></td>
+    <td>${subjectBadge}</td>
+    <td><span class="badge ${bank.source === "builtin" ? "badge-blue" : "badge-gray"}">${bank.source === "builtin" ? "內建" : "上傳"}</span></td>
+    <td style="font-size:12px;color:var(--text2);">${escapeHtml(bank.cls || "全部班級")}</td>
+    <td style="text-align:right;font-family:var(--mono);">${bank.questions.length}</td>
+    <td>${status}</td>
+    <td style="text-align:center;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;">
+      <button class="btn btn-sm" onclick="previewQuestionBank(${jsArg(bank.key)})">預覽</button>
+      ${bank.source === "db" ? `<button class="btn btn-sm" onclick="renameQuestionBank(${jsArg(bank.key)})">改名稱</button>` : ""}
+      <button class="btn btn-sm btn-primary" onclick="publishQuestionBank(${jsArg(bank.key)})">${published ? "重新發布" : "發布練習"}</button>
+      <button class="btn btn-sm" onclick="publishMobileQuestionBank(${jsArg(bank.key)})">${mobilePublished ? "重發手機版" : "發布手機版"}</button>
+      <button class="btn btn-sm" onclick="makeSmallQuizFromBank(${jsArg(bank.key)})">製作小考</button>
+      ${bank.source === "db" ? `<button class="btn btn-sm" style="color:var(--danger);border-color:var(--danger);" onclick="deleteQuestionBank(${jsArg(bank.key)})">刪除題庫</button>` : ""}
+    </td>
+  </tr>`;
+}
+
+function bankSubjectType(bank) {
+  return inferSubjectType(bank);
+}
+
+function isSkillSubjectName(item) {
+  const text = [
+    item?.bankName,
+    item?.name,
+    item?.chapter,
+    item?.fileName
+  ].filter(Boolean).join(" ");
+  return /^\s*術/.test(text) || /術群選|術群充|術科選擇題|術科選選題|題組選擇題|欄位來源版|BE匯票|匯票.*題組|S\/?O欄位|SO欄位/i.test(text);
+}
+
+function inferSubjectType(item) {
+  if (item?.subjectType === "skill" || item?.subjectType === "academic") return item.subjectType;
+  return (item?.quizType === "mobile-card" || item?.statLabel === "術科題組練習" || isSkillSubjectName(item) || hasFillQuestions(item?.questions || [])) ? "skill" : "academic";
+}
+
+function inferGroupMeta(item) {
+  const text = [item?.fileName, item?.bankName, item?.name, item?.chapter].filter(Boolean).join(" ");
+  const isTokenChoice = /術群選/i.test(text);
+  const isTokenFill = /術群充/i.test(text);
+  const isGroup = isTokenChoice || isTokenFill || /群組題|題組選擇題/i.test(text);
+  return {
+    groupMode: item?.groupMode === true || isGroup,
+    skillQuestionType: isTokenFill ? "fill" : isTokenChoice ? "choice" : inferSkillQuestionType(item),
+    shuffleWithinGroup: item?.shuffleWithinGroup === true || isTokenChoice
+  };
+}
+
+function inferSkillQuestionType(item) {
+  return hasFillQuestions(item?.questions || []) ? "fill" : "choice";
+}
+
+function applySkillGroupMetaToQuestions(questions, meta, fallbackTitle) {
+  const mapped = (questions || []).map(q => ({
+    ...q,
+    groupMode: meta.groupMode,
+    skillQuestionType: meta.skillQuestionType,
+    shuffleWithinGroup: meta.shuffleWithinGroup
+  }));
+  if (!meta.groupMode || hasGroupedQuestions(mapped)) return mapped;
+  const group = {
+    id: "group-1",
+    title: fallbackTitle || "術科群組題",
+    rangeText: "",
+    material: [],
+    copyMode: false,
+    shuffleWithinGroup: meta.shuffleWithinGroup
+  };
+  return mapped.map(q => ({ ...q, questionGroup: { ...group } }));
+}
+
+function updateBankSubjectFilterButtons() {
+  ["all", "academic", "skill"].forEach(value => {
+    const btn = document.getElementById(`bank-subject-${value}`);
+    if (btn) btn.classList.toggle("on", bankSubjectFilter === value);
+  });
+}
+
+window.pickBankSubjectFilter = (value) => {
+  bankSubjectFilter = value;
+  renderQuestionBankList();
+};
+
+function findPublishedQuizForBank(bank) {
+  return publishedQuizzes.find(q =>
+    q.quizType !== "mobile-card" && (
+      q.sourceBankKey === bank.key ||
+      (q.source === "question_banks" && q.chapter === bank.chapter && q.name === (bank.bankName || bank.chapter) && q.cls === (bank.cls || "全部班級")) ||
+      (bank.source === "builtin" && q.chapter === bank.chapter && q.cls === (bank.cls || "全部班級"))
+    )
+  ) || null;
+}
+
+function findPublishedMobileQuizForBank(bank) {
+  return publishedQuizzes.find(q =>
+    q.quizType === "mobile-card" &&
+    q.sourceBankKey === bank.key
+  ) || null;
+}
+
+window.previewQuestionBank = async (bankKey) => {
+  await loadQuestionBanks();
+  const bank = getQuestionBank(bankKey);
+  if (!bank) return alert("找不到題庫");
+  const sharedImageUrl = bank.sharedImageUrl || await loadQuestionAssetDataUrl(bank.sharedImageAssetId);
+  window._pendingQuiz = {
+    type: "bank-preview",
+    bankKey: bank.key,
+    chapter: bank.chapter,
+    bankName: bank.bankName || bank.chapter,
+    cls: bank.cls || "全部班級",
+    questions: bank.questions,
+    sharedImageUrl,
+    sharedImageName: bank.sharedImageName || "",
+    errors: []
+  };
+  window.showPanel("review");
+};
+
+async function loadQuestionAssetDataUrl(assetId) {
+  if (!assetId) return "";
+  if (!window._questionAssetCache) window._questionAssetCache = {};
+  if (window._questionAssetCache[assetId]) return window._questionAssetCache[assetId];
+  const snap = await getDoc(doc(db, "question_assets", assetId));
+  const dataUrl = snap.exists() ? (snap.data().dataUrl || "") : "";
+  window._questionAssetCache[assetId] = dataUrl;
+  return dataUrl;
+}
+
+window.publishQuestionBank = async (bankKey) => {
+  await loadQuestionBanks();
+  const bank = getQuestionBank(bankKey);
+  if (!bank) return alert("找不到題庫");
+  await publishQuestionBankAsQuiz(bank);
+};
+
+window.publishMobileQuestionBank = async (bankKey) => {
+  await loadQuestionBanks();
+  const bank = getQuestionBank(bankKey);
+  if (!bank) return alert("找不到題庫");
+  await publishQuestionBankAsMobileQuiz(bank);
+};
+
+async function publishQuestionBankAsQuiz(bank) {
+  const bankQuestions = dedupeQuestions(bank.questions);
+  if (bankQuestions.length < 10) {
+    alert("題庫至少需要 10 題，才能形成 10題練習。");
+    return;
+  }
+  const existing = findPublishedQuizForBank(bank);
+  if (existing && !confirm(`「${bank.bankName || bank.chapter}」已發布過，仍要再發布一份新的練習題卷嗎？`)) return;
+  try {
+    await addDoc(collection(db, "quizzes"), {
+      name: bank.bankName || bank.chapter,
+      cls: bank.cls || "全部班級",
+      chapter: bank.chapter,
+      questions: bankQuestions,
+      questionCount: bankQuestions.length,
+      sharedImageUrl: bank.sharedImageUrl || "",
+      sharedImageAssetId: bank.sharedImageAssetId || "",
+      sharedImageName: bank.sharedImageName || "",
+      subjectType: bankSubjectType(bank),
+      groupMode: bank.groupMode === true,
+      skillQuestionType: bank.skillQuestionType || inferSkillQuestionType(bank),
+      shuffleWithinGroup: bank.shuffleWithinGroup === true,
+      quizType: "question-bank",
+      source: bank.source === "builtin" ? "builtin" : "question_banks",
+      sourceBankKey: bank.key,
+      status: "published",
+      createdBy: auth.currentUser?.uid || "teacher",
+      createdAt: serverTimestamp()
+    });
+    alert(`✓ 已發布：「${bank.bankName || bank.chapter}」\n學生端會出現 10題練習與考全部。`);
+    await loadPublishedQuizzes();
+    renderQuestionBankList();
+  } catch (e) {
+    alert("發布失敗：" + e.message);
+  }
+}
+
+async function publishQuestionBankAsMobileQuiz(bank) {
+  const bankQuestions = dedupeQuestions(bank.questions);
+  if (!bankQuestions.length) return alert("題庫沒有可發布題目。");
+  const mobileQuestions = buildMobileCardQuestions(bankQuestions);
+  const existing = findPublishedMobileQuizForBank(bank);
+  if (existing && !confirm(`「${bank.bankName || bank.chapter}」已發布過手機版，仍要再發布一份新的手機題卷嗎？`)) return;
+  try {
+    await addDoc(collection(db, "quizzes"), {
+      name: `${bank.bankName || bank.chapter}｜手機版`,
+      cls: bank.cls || "全部班級",
+      chapter: bank.chapter,
+      questions: mobileQuestions,
+      questionCount: mobileQuestions.length,
+      sharedImageUrl: bank.sharedImageUrl || "",
+      sharedImageAssetId: bank.sharedImageAssetId || "",
+      sharedImageName: bank.sharedImageName || "",
+      subjectType: "skill",
+      groupMode: true,
+      skillQuestionType: "choice",
+      shuffleWithinGroup: true,
+      quizType: "mobile-card",
+      mobileVariant: true,
+      source: bank.source === "builtin" ? "builtin" : "question_banks",
+      sourceBankKey: bank.key,
+      status: "published",
+      createdBy: auth.currentUser?.uid || "teacher",
+      createdAt: serverTimestamp()
+    });
+    alert(`✓ 已發布手機版：「${bank.bankName || bank.chapter}」\n學生可用手機卡片式作答，不影響原桌機版。`);
+    await loadPublishedQuizzes();
+    renderQuestionBankList();
+  } catch (e) {
+    alert("發布手機版失敗：" + e.message);
+  }
+}
+
+function buildMobileCardQuestions(questions) {
+  const answerPool = questions
+    .map(q => mobileCorrectAnswer(q))
+    .filter(Boolean);
+  const groupValuePool = questions.flatMap(q => parseCopyMaterialRows(q.questionGroup?.material || []).map(row => row.value).filter(Boolean));
+  const pool = uniqueByNormalized([...answerPool, ...groupValuePool]);
+  return questions.map(q => {
+    if (q.type !== "fill") return { ...q, originalNum: q.num };
+    const correct = mobileCorrectAnswer(q);
+    const distractors = pool
+      .filter(value => normalizeMobileAnswer(value) !== normalizeMobileAnswer(correct))
+      .sort(() => Math.random() - .5)
+      .slice(0, 3);
+    const options = shuffle([correct, ...distractors]).slice(0, 4);
+    const answer = Math.max(0, options.findIndex(value => normalizeMobileAnswer(value) === normalizeMobileAnswer(correct)));
+    return {
+      ...q,
+      type: "choice",
+      mobileCard: true,
+      sourceType: "fill",
+      originalNum: q.num,
+      originalAnswerText: correct,
+      options,
+      answer
+    };
+  });
+}
+
+function mobileCorrectAnswer(q) {
+  return String((Array.isArray(q.acceptedAnswers) && q.acceptedAnswers[0]) || q.answerText || q.answer || "").trim();
+}
+
+function uniqueByNormalized(values) {
+  const seen = new Set();
+  return values.filter(value => {
+    const key = normalizeMobileAnswer(value);
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function normalizeMobileAnswer(value) {
+  return String(value || "").replace(/\s+/g, " ").trim().toUpperCase();
+}
+
+window.makeSmallQuizFromBank = async (bankKey) => {
+  await loadQuestionBanks();
+  if (!getQuestionBank(bankKey)) return alert("找不到題庫");
+  preselectSmallQuizBankKey = bankKey;
+  window.showPanel("small-quiz");
+};
+
+window.renameQuestionBank = async (bankKey) => {
+  await loadQuestionBanks();
+  const bank = getQuestionBank(bankKey);
+  if (!bank) return alert("找不到題庫");
+  if (bank.source !== "db") return alert("內建題庫不能改名稱。");
+  const oldName = bank.bankName || bank.chapter;
+  const newName = prompt("請輸入新的題庫名稱", oldName);
+  if (newName === null) return;
+  const cleanName = newName.trim();
+  if (!cleanName) return alert("題庫名稱不可空白。");
+  if (cleanName === oldName) return;
+  const relatedQuizzes = publishedQuizzes.filter(q => q.sourceBankKey === bank.key);
+  const relatedText = relatedQuizzes.length
+    ? `\n\n也會同步更新 ${relatedQuizzes.length} 份已發布題卷名稱。`
+    : "";
+  if (!confirm(`確定將「${oldName}」改名為「${cleanName}」？${relatedText}`)) return;
+  try {
+    const docIds = Array.isArray(bank.docIds) ? bank.docIds : bank.questions.map(q => q.id).filter(Boolean);
+    await Promise.all(docIds.map(id => updateDoc(doc(db, "question_banks", id), {
+      bankName: cleanName,
+      updatedAt: serverTimestamp()
+    })));
+    await Promise.all(relatedQuizzes.map(q => updateDoc(doc(db, "quizzes", q.id), {
+      name: q.quizType === "mobile-card" ? `${cleanName}｜手機版` : cleanName,
+      updatedAt: serverTimestamp()
+    })));
+    dbQuestionBanks = [];
+    await loadQuestionBanks(true);
+    await loadPublishedQuizzes();
+    renderQuestionBankList();
+    renderPublished();
+    alert("✓ 題庫名稱已更新。");
+  } catch (e) {
+    alert("改名稱失敗：" + e.message);
+  }
+};
+
+window.deleteQuestionBank = async (bankKey) => {
+  await loadQuestionBanks();
+  const bank = getQuestionBank(bankKey);
+  if (!bank) return alert("找不到題庫");
+  if (bank.source !== "db") return alert("內建題庫不能刪除。");
+  const relatedQuizzes = publishedQuizzes.filter(q => q.sourceBankKey === bank.key);
+  const relatedText = relatedQuizzes.length
+    ? `\n\n同時會刪除 ${relatedQuizzes.length} 份已發布題卷（含桌機版/手機版）：\n` + relatedQuizzes.map(q => `- ${q.name}`).join("\n")
+    : "";
+  if (!confirm(`確定刪除題庫「${bank.bankName || bank.chapter}」？\n\n會刪除題庫內 ${bank.docIds?.length || bank.questions.length} 筆題目資料。${relatedText}\n\n學生已作答成績不會刪除。`)) return;
+  try {
+    const docIds = Array.isArray(bank.docIds) ? bank.docIds : bank.questions.map(q => q.id).filter(Boolean);
+    await Promise.all(docIds.map(id => deleteDoc(doc(db, "question_banks", id))));
+    await Promise.all(relatedQuizzes.map(q => deleteDoc(doc(db, "quizzes", q.id))));
+    dbQuestionBanks = [];
+    publishedQuizzes = publishedQuizzes.filter(q => !relatedQuizzes.some(r => r.id === q.id));
+    await loadQuestionBanks(true);
+    renderQuestionBankList();
+    renderPublished();
+    alert("✓ 題庫已刪除。");
+  } catch (e) {
+    alert("刪除題庫失敗：" + e.message);
+  }
+};
 
 window.clearSmallQuizDraft = () => {
   generatedSmallQuiz = null;
@@ -362,25 +1053,92 @@ window.generateSmallQuiz = () => {
   if (!Number.isInteger(questionCount) || questionCount <= 0) return alert("請輸入正確題數");
   if (!Number.isInteger(durationMin) || durationMin <= 0) return alert("請輸入正確考試時間");
   if (!selectedBanks.length) return alert("請至少勾選一個題庫");
-  const pool = selectedBanks.flatMap(ch => (BUILTIN_BANKS[ch] || []).map(q => ({ ...q, chapter: ch })));
+  const pool = dedupeQuestions(selectedBanks.flatMap(key => questionsForBankKey(key)));
   if (questionCount > pool.length) return alert(`可抽題總數不足，目前最多 ${pool.length} 題`);
-  const picked = [...pool].sort(() => Math.random() - 0.5).slice(0, questionCount);
-  generatedSmallQuiz = { name, cls, questionCount, durationMin, selectedBanks, questions: picked };
+  const picked = orderQuestionsForQuiz(pool, questionCount);
+  const selectedBankItems = selectedBanks.map(key => getQuestionBank(key)).filter(Boolean);
+  generatedSmallQuiz = {
+    name, cls, questionCount: picked.length, targetQuestionCount: questionCount, durationMin, selectedBanks, questions: picked,
+    subjectType: selectedBankItems.some(bank => bankSubjectType(bank) === "skill") ? "skill" : inferSubjectType({ name, questions: picked }),
+    ...collectSharedImageMeta(picked)
+  };
   renderSmallQuizPreview();
 };
+
+function orderQuestionsForQuiz(questions, limit) {
+  const indexed = (questions || []).map((q, i) => ({ ...q, _sourceIndex: q._sourceIndex ?? i, originalNum: q.originalNum ?? q.num }));
+  const ordered = (hasGroupedQuestions(indexed) || hasSkillGroupMode(indexed)) ? pickGroupedQuestions(indexed, limit) : shuffle(indexed).slice(0, limit);
+  return ordered.map((q, i) => ({ ...q, displayNum: i + 1 }));
+}
+
+function hasGroupedQuestions(questions) {
+  return (questions || []).some(q => q.questionGroup?.id || q.questionGroup?.title);
+}
+
+function hasSkillGroupMode(questions) {
+  return (questions || []).some(q => q.groupMode === true);
+}
+
+function hasFillQuestions(questions) {
+  return (questions || []).some(q => q.type === "fill");
+}
+
+function pickGroupedQuestions(questions, limit) {
+  const units = [];
+  const seen = new Set();
+  questions.forEach((q, i) => {
+    const key = q.questionGroup?.id || q.questionGroup?.title;
+    if (!key) {
+      units.push({ key: "single-" + i, questions: [q] });
+      return;
+    }
+    if (seen.has(key)) return;
+    seen.add(key);
+  let groupQuestions = questions
+      .filter(item => (item.questionGroup?.id || item.questionGroup?.title) === key)
+      .sort((a, b) => Number(a.originalNum ?? a.num ?? 0) - Number(b.originalNum ?? b.num ?? 0));
+    if (groupQuestions.some(item => item.shuffleWithinGroup === true)) groupQuestions = shuffle(groupQuestions);
+    units.push({ key, questions: groupQuestions });
+  });
+  const picked = [];
+  shuffle(units).forEach(unit => {
+    if (picked.length >= limit) return;
+    if (picked.length + unit.questions.length > limit && picked.length > 0) return;
+    picked.push(...unit.questions);
+  });
+  return picked;
+}
+
+function shuffle(items) {
+  return [...items].sort(() => Math.random() - 0.5);
+}
 
 function renderSmallQuizPreview() {
   if (!generatedSmallQuiz) return;
   document.getElementById("sq-preview-card").style.display = "block";
   document.getElementById("sq-prev-title").textContent = "🧪 " + generatedSmallQuiz.name;
-  document.getElementById("sq-prev-meta").textContent = `${generatedSmallQuiz.cls}・${generatedSmallQuiz.questionCount} 題・${generatedSmallQuiz.durationMin} 分鐘`;
-  document.getElementById("sq-preview-list").innerHTML = generatedSmallQuiz.questions.map((q, i) => `
+  const targetNote = generatedSmallQuiz.targetQuestionCount && generatedSmallQuiz.targetQuestionCount !== generatedSmallQuiz.questionCount
+    ? `（題組不可切割，原設定 ${generatedSmallQuiz.targetQuestionCount} 題）`
+    : "";
+  document.getElementById("sq-prev-meta").textContent = `${generatedSmallQuiz.cls}・${generatedSmallQuiz.questionCount} 題${targetNote}・${generatedSmallQuiz.durationMin} 分鐘`;
+  const shownGroups = new Set();
+  document.getElementById("sq-preview-list").innerHTML = renderSharedImagePreview(generatedSmallQuiz.sharedImageUrl, generatedSmallQuiz.sharedImageName) + generatedSmallQuiz.questions.map((q, i) => `
+    ${renderQuestionGroupPreview(q.questionGroup, shownGroups)}
     <div class="q-preview">
-      <div class="q-prev-head"><div class="q-prev-num">Q${i + 1}</div><div class="q-prev-text">${q.text}</div></div>
-      <div class="q-opts-grid">${(q.options || []).map((o, oi) => `<div class="q-opt ${oi === q.answer ? 'ans' : ''}">${OPTS[oi]}. ${o}</div>`).join('')}</div>
+      <div class="q-prev-head"><div class="q-prev-num">Q${q.displayNum || i + 1}</div><div class="q-prev-text">${q.text}</div></div>
+      ${renderQuestionPreviewAnswer(q)}
       <div style="font-size:12px;color:var(--text3);margin-top:6px;">題庫：${q.chapter || '—'}</div>
     </div>
   `).join('');
+}
+
+function collectSharedImageMeta(questions) {
+  const found = (questions || []).find(q => q.sharedImageUrl || q.sharedImageAssetId);
+  return found ? {
+    sharedImageUrl: found.sharedImageUrl || "",
+    sharedImageAssetId: found.sharedImageAssetId || "",
+    sharedImageName: found.sharedImageName || ""
+  } : { sharedImageUrl: "", sharedImageAssetId: "", sharedImageName: "" };
 }
 
 window.publishSmallQuiz = async () => {
@@ -393,6 +1151,13 @@ window.publishSmallQuiz = async () => {
       questionCount: generatedSmallQuiz.questionCount,
       durationMin: generatedSmallQuiz.durationMin,
       selectedBanks: generatedSmallQuiz.selectedBanks,
+      sharedImageUrl: generatedSmallQuiz.sharedImageUrl || "",
+      sharedImageAssetId: generatedSmallQuiz.sharedImageAssetId || "",
+      sharedImageName: generatedSmallQuiz.sharedImageName || "",
+      subjectType: generatedSmallQuiz.subjectType || inferSubjectType({ name: generatedSmallQuiz.name, questions: generatedSmallQuiz.questions }),
+      groupMode: hasSkillGroupMode(generatedSmallQuiz.questions),
+      skillQuestionType: inferSkillQuestionType({ questions: generatedSmallQuiz.questions }),
+      shuffleWithinGroup: generatedSmallQuiz.questions.some(q => q.shuffleWithinGroup === true),
       quizType: "small-test",
       status: "published",
       createdBy: auth.currentUser?.uid || "dev-teacher",
@@ -402,25 +1167,635 @@ window.publishSmallQuiz = async () => {
     generatedSmallQuiz = null;
     document.getElementById("sq-preview-card").style.display = "none";
     await loadPublishedQuizzes();
-    showPanel("published");
+    window.showPanel("published");
   } catch (e) {
     alert("發布小考失敗：" + e.message);
   }
 };
 
 // ======== 命題系統 ========
-window.previewQuiz = () => {
-  const name = document.getElementById("qname").value.trim();
-  const cls = document.getElementById("qclass").value;
-  const chapter = document.getElementById("qchapter").value;
-  if (!name) { alert("請填寫題卷名稱"); return; }
-  if (!cls) { alert("請選擇班級"); return; }
-  if (!chapter) { alert("請選擇章節"); return; }
-  const questions = BUILTIN_BANKS[chapter];
-  if (!questions) { alert("找不到題庫"); return; }
-  window._pendingQuiz = { name, cls, questions };
-  showPanel("review");
+window.previewQuestionBankUpload = async () => {
+  if (blockDevAction("上傳題庫")) return;
+  const chapter = document.getElementById("qb-chapter").value.trim();
+  const bankName = document.getElementById("qb-name").value.trim() || chapter;
+  const cls = document.getElementById("qb-class").value;
+  const file = document.getElementById("qb-file").files?.[0];
+  const sharedImageFile = document.getElementById("qb-shared-image").files?.[0] || null;
+  if (!chapter) { alert("請填寫新題庫章節"); return; }
+  if (!cls) { alert("請選擇發布班級"); return; }
+  if (!file) { alert("請選擇 Word 題庫檔（.docx）"); return; }
+  if (!file.name.toLowerCase().endsWith(".docx")) { alert("目前只支援 .docx Word 檔"); return; }
+  if (sharedImageFile && !isValidSharedImage(sharedImageFile)) return;
+  try {
+    setUploadStatus("正在解析 Word 檔...", "loading");
+    const docxContent = await extractDocxContent(file);
+    const meta = inferGroupMeta({ fileName: file.name, bankName, chapter });
+    const subjectType = inferSubjectType({ fileName: file.name, bankName, chapter, groupMode: meta.groupMode });
+    const parsed = parseQuestionText(docxContent.text, chapter, docxContent.embeddedImages, {
+      copyMode: shouldEnableGroupCopyMode(file.name)
+    });
+    if (!parsed.questions.length) {
+      setUploadStatus("沒有解析到題目，請確認 Word 格式是否包含題號、A-D 選項、答案與詳解。", "err");
+      return;
+    }
+    const errors = [...parsed.errors];
+    if (parsed.questions.length < 10) errors.push("題庫至少需要 10 題，才能形成 10題練習。");
+    window._pendingQuiz = {
+      type: "question-bank-upload",
+      chapter,
+      bankName,
+      cls,
+      subjectType,
+      groupMode: meta.groupMode,
+      skillQuestionType: meta.skillQuestionType,
+      shuffleWithinGroup: meta.shuffleWithinGroup,
+      questions: applySkillGroupMetaToQuestions(parsed.questions.map(q => ({ ...q, subjectType })), meta, bankName || chapter),
+      errors,
+      fileName: file.name,
+      sharedImageFile,
+      sharedImagePreviewUrl: sharedImageFile ? URL.createObjectURL(sharedImageFile) : "",
+      sharedImageName: sharedImageFile?.name || ""
+    };
+    setUploadStatus(`已解析 ${parsed.questions.length} 題，請到預覽頁確認。`, errors.length ? "loading" : "ok");
+    window.showPanel("review");
+  } catch (e) {
+    setUploadStatus("解析失敗：" + e.message, "err");
+  }
 };
+
+window.downloadWordTemplate = () => {
+  const sample = [
+    "章節：Ch19 信用狀交易",
+    "",
+    "1. 信用狀的開狀銀行是？",
+    "A. 出口商",
+    "B. 進口商",
+    "C. 開狀銀行",
+    "D. 押匯銀行",
+    "答案：C",
+    "詳解：開狀銀行依信用狀條件付款。"
+  ].join("\n");
+  const blob = new Blob([sample], { type: "text/plain;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "word題庫格式範例.txt";
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+
+function setUploadStatus(message, type) {
+  const el = document.getElementById("ustatus");
+  el.style.display = "flex";
+  el.className = "status-bar " + (type === "ok" ? "st-ok" : type === "err" ? "st-err" : "st-loading");
+  el.innerHTML = `${type === "loading" ? '<span class="spinner"></span>' : ""}<span>${message}</span>`;
+}
+
+function isValidSharedImage(file) {
+  const allowedTypes = ["image/png", "image/jpeg", "image/webp"];
+  if (!allowedTypes.includes(file.type)) {
+    alert("共同參考圖目前支援 PNG、JPG、WebP。");
+    return false;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    alert("共同參考圖請小於 5MB，手機載入會比較順。");
+    return false;
+  }
+  return true;
+}
+
+async function uploadSharedImage(file, bankName) {
+  if (!file) return { url: "", assetId: "", name: "" };
+  const image = await compressSharedImage(file);
+  const assetRef = await addDoc(collection(db, "question_assets"), {
+    name: file.name,
+    bankName: bankName || "",
+    mimeType: image.mimeType,
+    dataUrl: image.dataUrl,
+    width: image.width,
+    height: image.height,
+    originalSize: file.size,
+    compressedSize: Math.round(image.dataUrl.length * 0.75),
+    createdBy: auth.currentUser?.uid || "teacher",
+    createdAt: serverTimestamp()
+  });
+  return { url: image.dataUrl, assetId: assetRef.id, name: file.name };
+}
+
+async function uploadDataUrlImageAsset(dataUrl, name, bankName) {
+  if (!dataUrl) return { assetId: "", name: "" };
+  const assetRef = await addDoc(collection(db, "question_assets"), {
+    name: name || "題組圖片",
+    bankName: bankName || "",
+    mimeType: dataUrl.match(/^data:([^;]+);/)?.[1] || "image/png",
+    dataUrl,
+    source: "docx-embedded",
+    originalSize: Math.round(dataUrl.length * 0.75),
+    compressedSize: Math.round(dataUrl.length * 0.75),
+    createdBy: auth.currentUser?.uid || "teacher",
+    createdAt: serverTimestamp()
+  });
+  return { assetId: assetRef.id, name: name || "題組圖片" };
+}
+
+async function uploadQuestionGroupImages(questions, bankName) {
+  const uploads = new Map();
+  for (const q of questions || []) {
+    const group = q.questionGroup;
+    if (!group?.imageDataUrl || group.imageAssetId) continue;
+    const key = group.id || group.title || group.imageName || group.imageDataUrl.slice(0, 80);
+    if (!uploads.has(key)) {
+      uploads.set(key, await uploadDataUrlImageAsset(group.imageDataUrl, group.imageName, bankName));
+    }
+    const uploaded = uploads.get(key);
+    group.imageAssetId = uploaded.assetId;
+    group.imageName = uploaded.name;
+    delete group.imageDataUrl;
+  }
+}
+
+function compressSharedImage(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const maxW = 1400;
+      const maxH = 1800;
+      const scale = Math.min(1, maxW / img.naturalWidth, maxH / img.naturalHeight);
+      const width = Math.max(1, Math.round(img.naturalWidth * scale));
+      const height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.86);
+      if (dataUrl.length > 900000) {
+        reject(new Error("共同參考圖壓縮後仍太大，請先縮小圖片後再上傳。"));
+        return;
+      }
+      resolve({ dataUrl, mimeType: "image/jpeg", width, height });
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("共同參考圖讀取失敗，請換一張 PNG/JPG/WebP。"));
+    };
+    img.src = objectUrl;
+  });
+}
+
+async function extractDocxContent(file) {
+  const zip = await JSZip.loadAsync(await file.arrayBuffer());
+  const doc = zip.file("word/document.xml");
+  if (!doc) throw new Error("找不到 Word 主要內容，請確認檔案是 .docx。");
+  const embeddedImages = await extractDocxImages(zip);
+  const xml = await doc.async("text");
+  const parser = new DOMParser();
+  const parsed = parser.parseFromString(xml, "application/xml");
+  if (parsed.querySelector("parsererror")) throw new Error("Word 內容解析失敗。");
+  const lines = [];
+  const docxContext = { questionNo: 1 };
+  const body = parsed.getElementsByTagName("w:body")[0];
+  [...(body?.children || [])].forEach(node => {
+    if (node.tagName === "w:p") {
+      extractDocxParagraphLines(node, embeddedImages).forEach(line => lines.push(line));
+    } else if (node.tagName === "w:tbl") {
+      extractDocxTableLines(node, docxContext).forEach(line => lines.push(line));
+    }
+  });
+  return { text: lines.filter(Boolean).join("\n"), embeddedImages };
+}
+
+function extractDocxParagraphLines(p, embeddedImages) {
+  const lines = [];
+  const text = [...p.getElementsByTagName("w:t")].map(t => t.textContent || "").join("").trim();
+  if (text) lines.push(text);
+  const imageRefs = [...p.getElementsByTagName("a:blip")]
+    .map(blip => blip.getAttribute("r:embed") || blip.getAttribute("embed"))
+    .filter(Boolean);
+  imageRefs.forEach(ref => {
+    if (embeddedImages[ref]) lines.push(`題組圖片：${ref}`);
+  });
+  return lines;
+}
+
+function extractDocxTableLines(tbl, context = { questionNo: 1 }) {
+  const rows = [...tbl.getElementsByTagName("w:tr")].map(row =>
+    [...row.getElementsByTagName("w:tc")].map(cell =>
+      [...cell.getElementsByTagName("w:t")].map(t => t.textContent || "").join("").trim()
+    )
+  );
+  if (!rows.length) return [];
+  const isFieldTable = rows[0].length >= 3 &&
+    normalizeTableHeader(rows[0][0]) === "序號" &&
+    normalizeTableHeader(rows[0][1]) === "欄名" &&
+    normalizeTableHeader(rows[0][2]) === "內容";
+  if (isFieldTable) {
+    return rows.slice(1)
+      .map(row => row.slice(0, 3).map(cell => String(cell || "").trim()))
+      .filter(row => row.some(Boolean))
+      .map(row => `欄位表格列｜${row[0] || ""}｜${row[1] || ""}｜${row[2] || ""}`);
+  }
+  const twoColumnRows = rows
+    .filter(row => row.length >= 2)
+    .map(row => [String(row[0] || "").trim(), String(row[1] || "").trim()])
+    .filter(row => row[0] || row[1]);
+  if (twoColumnRows.length === rows.length && twoColumnRows.length) {
+    const questionTable = parseDocxFillQuestionTable(twoColumnRows, context);
+    if (questionTable.length) return questionTable;
+    if (twoColumnRows.every(row => isDocxAnswerTableKey(row[0]))) {
+      return twoColumnRows.flatMap(row => [row[0], row[1]].filter(Boolean));
+    }
+    return twoColumnRows.map(row => {
+      const field = parseDocxTableFieldKey(row[0]);
+      return `欄位表格列｜${field.seq}｜${field.label}｜${row[1] || ""}`;
+    });
+  }
+  return rows
+    .map(row => row.map(cell => String(cell || "").trim()).filter(Boolean).join("｜"))
+    .filter(Boolean);
+}
+
+function normalizeTableHeader(value) {
+  return String(value || "").replace(/\s+/g, "").trim();
+}
+
+function isDocxAnswerTableKey(value) {
+  return /^(答案|答案限制.*|詳解)$/.test(String(value || "").trim());
+}
+
+function parseDocxFillQuestionTable(rows, context) {
+  const data = {};
+  rows.forEach(([key, value]) => {
+    const normalized = normalizeDocxQuestionTableKey(key);
+    if (normalized.includes("題目內容") || normalized === "題目") data.text = value;
+    else if (normalized.includes("標準答案") || normalized === "答案") data.answer = value;
+    else if (normalized.includes("答案限制")) data.limit = value;
+    else if (normalized.includes("詳解")) data.explain = value;
+  });
+  if (!data.text || !data.answer || !data.explain) return [];
+  const num = context.questionNo || 1;
+  context.questionNo = num + 1;
+  return [
+    `題目 ${num} ${data.text}`,
+    "答案",
+    data.answer,
+    "答案限制／電腦批改設定",
+    data.limit || `僅接受：${data.answer}`,
+    "詳解",
+    data.explain
+  ];
+}
+
+function normalizeDocxQuestionTableKey(value) {
+  return String(value || "")
+    .replace(/^[0-9０-９]+\s*[.、．)]\s*/, "")
+    .replace(/\s+/g, "")
+    .trim();
+}
+
+function parseDocxTableFieldKey(value) {
+  const text = String(value || "").trim();
+  const leadingCode = text.match(/^([0-9]{2}[A-Z]?)\s*[：:]\s*(.+)$/i) || text.match(/^([0-9]{2}[A-Z]?)\s+(.+)$/i);
+  if (leadingCode) return { seq: leadingCode[1].toUpperCase(), label: leadingCode[2].trim() || "資料" };
+  const trailingCode = text.match(/^(.*?)\s*\*?([0-9]{2}[A-Z]?)\s*$/i);
+  if (trailingCode && /[A-Za-z]/.test(trailingCode[1])) return { seq: trailingCode[2].toUpperCase(), label: trailingCode[1].trim() || "資料" };
+  return { seq: "", label: text || "資料" };
+}
+
+async function extractDocxImages(zip) {
+  const relsFile = zip.file("word/_rels/document.xml.rels");
+  if (!relsFile) return {};
+  const relsXml = await relsFile.async("text");
+  const parser = new DOMParser();
+  const rels = parser.parseFromString(relsXml, "application/xml");
+  const images = {};
+  for (const rel of [...rels.getElementsByTagName("Relationship")]) {
+    const id = rel.getAttribute("Id");
+    const type = rel.getAttribute("Type") || "";
+    const target = rel.getAttribute("Target") || "";
+    if (!id || !type.includes("/image") || !target) continue;
+    const path = normalizeDocxImagePath(target);
+    const file = zip.file(path);
+    if (!file) continue;
+    const ext = (path.split(".").pop() || "png").toLowerCase();
+    const mimeType = ext === "jpg" || ext === "jpeg" ? "image/jpeg" : ext === "webp" ? "image/webp" : "image/png";
+    const base64 = await file.async("base64");
+    images[id] = {
+      id,
+      name: path.split("/").pop() || `${id}.${ext}`,
+      mimeType,
+      dataUrl: `data:${mimeType};base64,${base64}`
+    };
+  }
+  return images;
+}
+
+function normalizeDocxImagePath(target) {
+  const path = target.startsWith("/") ? target.replace(/^\//, "") : "word/" + target;
+  const parts = [];
+  path.split("/").forEach(part => {
+    if (!part || part === ".") return;
+    if (part === "..") parts.pop();
+    else parts.push(part);
+  });
+  return parts.join("/");
+}
+
+function shouldEnableGroupCopyMode(fileName) {
+  const name = String(fileName || "");
+  return name.includes("信用狀分析填充題") || name.includes("出口單據製作填充題");
+}
+
+function parseQuestionText(text, fallbackChapter, embeddedImages = {}, options = {}) {
+  const lines = normalizeQuestionLines(text);
+  const questions = [];
+  const errors = [];
+  let current = null;
+  let currentGroup = null;
+  let field = "";
+  const pushCurrent = () => {
+    if (!current) return;
+    const rowErrors = validateParsedQuestion(current);
+    if (rowErrors.length) errors.push(`第 ${current.num || questions.length + 1} 題：${rowErrors.join("、")}`);
+    questions.push({
+      type: current.type || "choice",
+      num: Number(current.num) || questions.length + 1,
+      text: current.text.trim(),
+      options: (current.options || []).map(v => v.trim()),
+      answer: current.type === "fill" ? (current.answerText || current.answer || "").trim() : current.answer,
+      answerText: (current.answerText || "").trim(),
+      acceptedAnswers: normalizeAcceptedAnswers(current),
+      gradingMode: current.gradingMode || "strict",
+      explain: current.explain.trim(),
+      questionGroup: cloneQuestionGroup(current.questionGroup),
+      chapter: fallbackChapter
+    });
+    current = null;
+  };
+  lines.forEach(line => {
+    const groupMatch = line.match(/^第\s*([0-9０-９]+)\s*組[:：]?\s*(.*)$/) || line.match(/^題組\s*([一二三四五六七八九十百0-9０-９]+)\s*(.*)$/);
+    if (groupMatch) {
+      pushCurrent();
+      const groupNo = normalizeNumberText(groupMatch[1]);
+      const groupMaterial = (groupMatch[2] || "").trim();
+      currentGroup = {
+        id: "group-" + groupNo,
+        title: `第 ${groupNo} 組${groupMaterial ? "：" + groupMaterial : ""}`,
+        rangeText: "",
+        material: groupMaterial ? [groupMaterial] : [],
+        copyMode: Boolean(options.copyMode)
+      };
+      field = "group";
+      return;
+    }
+    if (currentGroup && /^作答第\s*[0-9０-９]+\s*[~～至-]\s*[0-9０-９]+\s*題/.test(line)) {
+      currentGroup.rangeText = line;
+      field = "group";
+      return;
+    }
+    if (currentGroup && (line === "題組資料" || line === "題幹")) {
+      field = "groupMaterial";
+      return;
+    }
+    if (currentGroup && line === "可複製資料") {
+      currentGroup.copyMode = true;
+      field = "groupMaterial";
+      return;
+    }
+    const groupImageMatch = line.match(/^題組圖片[:：]\s*(.+)$/);
+    if (currentGroup && groupImageMatch) {
+      const image = embeddedImages[groupImageMatch[1].trim()];
+      if (image) {
+        currentGroup.imageDataUrl = image.dataUrl;
+        currentGroup.imageName = image.name;
+        currentGroup.imageMimeType = image.mimeType;
+      }
+      field = "groupMaterial";
+      return;
+    }
+    const explicitQuestionMatch = line.match(/^第\s*([0-9０-９]+)\s*題[:：]?\s*(.*)$/);
+    const groupedNumberedQuestionMatch = currentGroup ? line.match(/^(\d+)[.、．)]\s*(關鍵字「.+)$/) : null;
+    const numberedQuestionMatch = currentGroup ? null : line.match(/^(\d+)[.、．)]\s*(.+)$/);
+    const qMatch = explicitQuestionMatch || groupedNumberedQuestionMatch || numberedQuestionMatch;
+    const fillMatch = line.match(/^題目\s*([0-9０-９]+)\s*(.*)$/);
+    if (!current && currentGroup && field === "groupMaterial" && !fillMatch && !qMatch) {
+      currentGroup.material.push(line);
+      return;
+    }
+    if (fillMatch || qMatch) {
+      pushCurrent();
+      const match = fillMatch || qMatch;
+      current = {
+        type: fillMatch ? "fill" : "choice",
+        num: normalizeNumberText(match[1]),
+        text: (match[2] || "").trim(),
+        options: fillMatch ? [] : ["", "", "", ""],
+        answer: null,
+        answerText: "",
+        acceptedAnswers: [],
+        gradingMode: "strict",
+        explain: "",
+        questionGroup: cloneQuestionGroup(currentGroup)
+      };
+      field = "text";
+      return;
+    }
+    if (!current) {
+      if (currentGroup && (field === "groupMaterial" || field === "group")) currentGroup.material.push(line);
+      return;
+    }
+    if (line === "答案") {
+      field = current.type === "fill" ? "fillAnswer" : "choiceAnswer";
+      return;
+    }
+    if (/^答案限制/.test(line)) {
+      field = "answerLimit";
+      return;
+    }
+    if (line === "詳解") {
+      field = "explain";
+      return;
+    }
+    const optMatch = line.match(new RegExp("^" + OPTION_LABEL_PATTERN + "\\s*(.+)$"));
+    if (current.type !== "fill" && optMatch) {
+      const idx = OPTS.indexOf(normalizeOptionLabel(optMatch[1]));
+      current.options[idx] = optMatch[2];
+      field = "option" + idx;
+      return;
+    }
+    const ansMatch = line.match(/^答案[:：]\s*([A-Da-d]|[1-4])\s*$/);
+    if (current.type !== "fill" && ansMatch) {
+      current.answer = answerToIndex(ansMatch[1]);
+      field = "answer";
+      return;
+    }
+    const fillAnsMatch = line.match(/^答案[:：]\s*(.+)$/);
+    if (current.type === "fill" && fillAnsMatch) {
+      current.answerText = fillAnsMatch[1].trim();
+      current.answer = current.answerText;
+      current.acceptedAnswers = [current.answerText];
+      field = "answer";
+      return;
+    }
+    const acceptMatch = line.match(/^僅接受[:：]\s*(.+)$/);
+    if (current.type === "fill" && acceptMatch) {
+      current.acceptedAnswers = splitAcceptedAnswers(acceptMatch[1]);
+      if (!current.answerText && current.acceptedAnswers.length) current.answerText = current.acceptedAnswers[0];
+      current.answer = current.answerText;
+      field = "answerLimit";
+      return;
+    }
+    const expMatch = line.match(/^詳解[:：]\s*(.*)$/);
+    if (expMatch) {
+      current.explain = expMatch[1] || "";
+      field = "explain";
+      return;
+    }
+    if (field === "text") current.text += "\n" + line;
+    else if (field.startsWith("option")) current.options[Number(field.replace("option", ""))] += "\n" + line;
+    else if (field === "fillAnswer") {
+      current.answerText = line;
+      current.answer = line;
+      current.acceptedAnswers = [line];
+      field = "answer";
+    }
+    else if (field === "choiceAnswer") {
+      current.answer = answerToIndex(line);
+      field = "answer";
+    }
+    else if (field === "answerLimit" && current.type === "fill") {
+      const clean = line.replace(/^僅接受[:：]\s*/, "");
+      current.acceptedAnswers = splitAcceptedAnswers(clean);
+      if (!current.answerText && current.acceptedAnswers.length) current.answerText = current.acceptedAnswers[0];
+      current.answer = current.answerText;
+    }
+    else if (field === "explain") current.explain += "\n" + line;
+  });
+  pushCurrent();
+  return { questions, errors };
+}
+
+function cloneQuestionGroup(group) {
+  if (!group) return null;
+  const material = Array.isArray(group.material) ? group.material.filter(Boolean) : [];
+  return {
+    id: group.id,
+    title: group.title,
+    rangeText: group.rangeText || "",
+    material,
+    copyMode: Boolean(group.copyMode) || material.some(line => parseFieldTableRow(line)),
+    imageDataUrl: group.imageDataUrl || "",
+    imageAssetId: group.imageAssetId || "",
+    imageName: group.imageName || "",
+    imageMimeType: group.imageMimeType || ""
+  };
+}
+
+function normalizeAcceptedAnswers(q) {
+  const answers = Array.isArray(q.acceptedAnswers) ? q.acceptedAnswers : [];
+  const merged = answers.length ? answers : [q.answerText || q.answer || ""];
+  return [...new Set(merged.map(v => String(v || "").trim()).filter(Boolean))];
+}
+
+function splitAcceptedAnswers(value) {
+  return String(value || "")
+    .split(/\s*(?:[;；]|、|\|)\s*/)
+    .map(v => v.trim())
+    .filter(Boolean);
+}
+
+function normalizeNumberText(value) {
+  const normalized = String(value || "").replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0));
+  if (/^\d+$/.test(normalized)) return Number(normalized) || 0;
+  return chineseNumberToInt(normalized);
+}
+
+function chineseNumberToInt(value) {
+  const map = { 一:1, 二:2, 三:3, 四:4, 五:5, 六:6, 七:7, 八:8, 九:9, 十:10 };
+  const text = String(value || "").trim();
+  if (map[text]) return map[text];
+  if (text.startsWith("十")) return 10 + (map[text.slice(1)] || 0);
+  if (text.includes("十")) {
+    const [tens, ones] = text.split("十");
+    return (map[tens] || 0) * 10 + (map[ones] || 0);
+  }
+  return 0;
+}
+
+function normalizeQuestionLines(text) {
+  const rawLines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const lines = [];
+  let inAnswerTable = false;
+  rawLines.forEach(line => {
+    if (/^答案總表/.test(line)) {
+      inAnswerTable = true;
+      return;
+    }
+    if (inAnswerTable) return;
+    const answerExplain = line.match(/^答案[:：]\s*([A-Da-d]|[1-4])\s*詳解[:：]\s*(.*)$/);
+    if (answerExplain) {
+      lines.push(`答案：${answerExplain[1]}`);
+      lines.push(`詳解：${answerExplain[2] || ""}`);
+      return;
+    }
+    if (new RegExp("^" + OPTION_LABEL_PATTERN).test(line)) {
+      splitInlineOptions(line).forEach(part => lines.push(part));
+      return;
+    }
+    lines.push(line);
+  });
+  return lines;
+}
+
+function splitInlineOptions(line) {
+  const matches = [...line.matchAll(new RegExp(OPTION_LABEL_PATTERN, "g"))];
+  if (matches.length <= 1) return [line];
+  return matches.map((match, idx) => {
+    const start = match.index;
+    const end = idx + 1 < matches.length ? matches[idx + 1].index : line.length;
+    return line.slice(start, end).trim();
+  }).filter(Boolean);
+}
+
+function answerToIndex(value) {
+  const normalized = normalizeOptionLabel(value);
+  if (OPTS.includes(normalized)) return OPTS.indexOf(normalized);
+  const n = Number(normalized);
+  return Number.isInteger(n) && n >= 1 && n <= 4 ? n - 1 : null;
+}
+
+function normalizeOptionLabel(value) {
+  return String(value || "")
+    .trim()
+    .replace(/[Ａ-Ｄａ-ｄ]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+    .toUpperCase();
+}
+
+function validateParsedQuestion(q) {
+  const errors = [];
+  if (!q.text?.trim()) errors.push("缺題目");
+  if (q.type === "fill") {
+    if (!String(q.answerText || q.answer || "").trim() && !normalizeAcceptedAnswers(q).length) errors.push("缺填充答案");
+  } else {
+    if (!Array.isArray(q.options) || q.options.some(v => !String(v || "").trim())) errors.push("A-D 選項不完整");
+    if (!Number.isInteger(q.answer) || q.answer < 0 || q.answer > 3) errors.push("答案需為 A-D");
+  }
+  if (!q.explain?.trim()) errors.push("缺詳解");
+  return errors;
+}
+
+window.previewQuiz = () => {
+  alert("Ch17 / Ch18 目前維持內建題庫；新題目請上傳 Word 檔進資料庫。");
+};
+
+function previewBuiltinQuiz(name, cls, chapter) {
+  const questions = BUILTIN_BANKS[chapter];
+  window._pendingQuiz = { type: "published-quiz", name, cls, questions };
+  window.showPanel("review");
+}
 
 function renderReview() {
   const pq = window._pendingQuiz;
@@ -431,52 +1806,414 @@ function renderReview() {
   }
   document.getElementById("no-pending").style.display = "none";
   document.getElementById("has-pending").style.display = "block";
-  document.getElementById("prev-title").textContent = "📋 " + pq.name;
-  document.getElementById("prev-meta").textContent = pq.cls + "・" + pq.questions.length + " 題・待確認";
-  document.getElementById("prev-qs").innerHTML = pq.questions.map((q, i) => `
-    <div class="q-preview">
+  const isUpload = pq.type === "question-bank-upload";
+  const isBankPreview = pq.type === "bank-preview";
+  document.getElementById("pending-notice").textContent = isUpload
+    ? "⚠️ 請確認解析結果。若有錯誤列，請修正 Word 檔後重新上傳。"
+    : isBankPreview
+      ? "⚠️ 這是題庫預覽。發布後學生才會看到 10題練習與考全部。"
+      : "⚠️ 請確認以下題目與詳解正確無誤，確認後學生才能看到。";
+  document.getElementById("publish-review-btn").textContent = isUpload ? "確認寫入題庫" : isBankPreview ? "發布成練習" : "確認發布 →";
+  document.getElementById("prev-title").textContent = isUpload || isBankPreview ? "📥 " + pq.bankName : "📋 " + pq.name;
+  document.getElementById("prev-meta").textContent = isUpload
+    ? `${pq.cls}・${pq.chapter}・${pq.questions.length} 題・${pq.fileName || "Word 題庫"}・確認後只寫入題庫`
+    : isBankPreview
+      ? `${pq.cls}・${pq.chapter}・${pq.questions.length} 題・題庫預覽`
+    : pq.cls + "・" + pq.questions.length + " 題・待確認";
+  const sharedImageHtml = renderSharedImagePreview(pq.sharedImagePreviewUrl || pq.sharedImageUrl, pq.sharedImageName);
+  const shownGroups = new Set();
+  document.getElementById("prev-qs").innerHTML = sharedImageHtml + pq.questions.map((q, i) => `
+    ${renderQuestionGroupPreview(q.questionGroup, shownGroups)}
+    <div class="q-preview" style="${validateParsedQuestion(q).length ? 'border-color:var(--danger);background:var(--danger-light);' : ''}">
       <div class="q-prev-head"><div class="q-prev-num">Q${q.num || i+1}</div><div class="q-prev-text">${q.text}</div></div>
-      <div class="q-opts-grid">${(q.options||[]).map((o,oi) => `<div class="q-opt ${oi===q.answer?'ans':''}">${OPTS[oi]}. ${o}</div>`).join('')}</div>
-      <div class="explain-box"><div class="explain-tag">AI 詳解</div>${q.explain}</div>
+      ${renderQuestionPreviewAnswer(q)}
+      <div class="explain-box"><div class="explain-tag">詳解</div>${q.explain || "—"}</div>
+      ${isBankPreview && q.type === "fill" ? `<div style="text-align:right;margin-top:10px;"><button class="btn btn-sm" onclick="editFillAnswer(${jsArg(pq.bankKey)},${jsArg(q.id || "")},${Number(q.num) || i + 1})">修答案</button></div>` : ""}
     </div>`).join('');
+  if (isUpload && pq.errors?.length) {
+    document.getElementById("prev-qs").insertAdjacentHTML("afterbegin", `
+      <div class="status-bar st-err" style="margin-bottom:12px;display:block;">
+        ${pq.errors.map(e => `<div>${escapeHtml(e)}</div>`).join("")}
+      </div>`);
+  }
 }
 
-window.cancelPending = () => { window._pendingQuiz = null; renderReview(); };
+window.editFillAnswer = async (bankKey, questionId, questionNum) => {
+  await loadQuestionBanks();
+  const bank = getQuestionBank(bankKey);
+  if (!bank || bank.source !== "db") return alert("找不到可修改的上傳題庫。");
+  const question = bank.questions.find(q => (questionId && q.id === questionId) || Number(q.num) === Number(questionNum));
+  if (!question || question.type !== "fill") return alert("找不到填充題。");
+  const oldAnswers = normalizeAcceptedAnswers(question);
+  const answerText = prompt("標準答案", question.answerText || question.answer || oldAnswers[0] || "");
+  if (answerText === null) return;
+  if (!answerText.trim()) return alert("標準答案不可空白。");
+  const acceptedText = prompt("可接受答案（多個請用；分隔）", oldAnswers.join("；") || answerText.trim());
+  if (acceptedText === null) return;
+  const explain = prompt("詳解", question.explain || "");
+  if (explain === null) return;
+  const patch = {
+    answer: answerText.trim(),
+    answerText: answerText.trim(),
+    acceptedAnswers: splitAcceptedAnswers(acceptedText).length ? splitAcceptedAnswers(acceptedText) : [answerText.trim()],
+    explain: explain.trim(),
+    updatedAt: serverTimestamp()
+  };
+  try {
+    await updateDoc(doc(db, "question_banks", question.id), patch);
+    await syncPublishedFillAnswer(bank, question, patch);
+    Object.assign(question, { ...patch, updatedAt: null });
+    dbQuestionBanks = [];
+    await loadQuestionBanks(true);
+    const refreshed = getQuestionBank(bankKey);
+    if (window._pendingQuiz?.type === "bank-preview" && refreshed) {
+      window._pendingQuiz.questions = refreshed.questions;
+    }
+    renderReview();
+    alert("✓ 填充題答案已更新。");
+  } catch (e) {
+    alert("更新答案失敗：" + e.message);
+  }
+};
+
+async function syncPublishedFillAnswer(bank, sourceQuestion, patch) {
+  const related = publishedQuizzes.filter(q => q.sourceBankKey === bank.key);
+  await Promise.all(related.map(async quiz => {
+    const questions = (quiz.questions || []).map(item => {
+      if (!isSameBankQuestion(item, sourceQuestion)) return item;
+      const next = {
+        ...item,
+        answer: patch.answer,
+        answerText: patch.answerText,
+        acceptedAnswers: patch.acceptedAnswers,
+        explain: patch.explain
+      };
+      if (quiz.quizType === "mobile-card" || item.mobileCard) {
+        return rebuildMobileQuestionAnswer(next, quiz.questions || []);
+      }
+      return next;
+    });
+    await updateDoc(doc(db, "quizzes", quiz.id), { questions, updatedAt: serverTimestamp() });
+    quiz.questions = questions;
+  }));
+}
+
+function isSameBankQuestion(item, sourceQuestion) {
+  if (item.id && sourceQuestion.id && item.id === sourceQuestion.id) return true;
+  return Number(item.originalNum ?? item.num) === Number(sourceQuestion.num) &&
+    normalizeDedupeText(item.text) === normalizeDedupeText(sourceQuestion.text);
+}
+
+function rebuildMobileQuestionAnswer(question, allQuestions) {
+  const correct = String(question.answerText || question.answer || "").trim();
+  const pool = uniqueByNormalized([
+    correct,
+    ...allQuestions.map(q => String(q.answerText || q.originalAnswerText || q.answer || "").trim()).filter(Boolean),
+    ...allQuestions.flatMap(q => parseCopyMaterialRows(q.questionGroup?.material || []).map(row => row.value).filter(Boolean))
+  ]);
+  const distractors = pool
+    .filter(value => normalizeMobileAnswer(value) !== normalizeMobileAnswer(correct))
+    .sort(() => Math.random() - .5)
+    .slice(0, 3);
+  const options = shuffle([correct, ...distractors]).slice(0, 4);
+  const answer = Math.max(0, options.findIndex(value => normalizeMobileAnswer(value) === normalizeMobileAnswer(correct)));
+  return {
+    ...question,
+    type: "choice",
+    mobileCard: true,
+    sourceType: "fill",
+    originalAnswerText: correct,
+    options,
+    answer
+  };
+}
+
+function renderQuestionPreviewAnswer(q) {
+  if (q.type === "fill") {
+    const answers = normalizeAcceptedAnswers(q);
+    return `<div class="q-opts-grid"><div class="q-opt ans" style="grid-column:1/-1;">填充答案：${escapeHtml(answers.join("；") || q.answerText || q.answer || "—")}</div></div>`;
+  }
+  return `<div class="q-opts-grid">${(q.options||[]).map((o,oi) => `<div class="q-opt ${oi===q.answer?'ans':''}">${OPTS[oi]}. ${o}</div>`).join('')}</div>`;
+}
+
+function renderQuestionGroupPreview(group, shownGroups) {
+  if (!group || !Array.isArray(group.material) || !group.material.length) return "";
+  const key = group.id || group.title || group.material.join("|");
+  if (shownGroups?.has(key)) return "";
+  shownGroups?.add(key);
+  const groupImageUrl = group.imageDataUrl || group.imageUrl || "";
+  const materialHtml = shouldRenderCopyMaterial(group)
+    ? renderCopyMaterialPreview(group.material)
+    : `<div style="display:grid;gap:6px;font-size:12px;line-height:1.55;">
+      ${group.material.map(line => `<div style="padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:white;font-family:var(--mono);white-space:pre-wrap;">${escapeHtml(line)}</div>`).join("")}
+    </div>`;
+  return `<div class="q-preview" style="border-color:var(--blue);background:#f7fbff;">
+    <div style="font-size:13px;font-weight:800;color:var(--blue);margin-bottom:4px;">${escapeHtml(group.title || "題組資料")}</div>
+    ${group.rangeText ? `<div style="font-size:12px;color:var(--text3);margin-bottom:8px;">${escapeHtml(group.rangeText)}</div>` : ""}
+    ${groupImageUrl ? `<img src="${escapeAttr(groupImageUrl)}" alt="題組圖片" style="display:block;width:100%;max-height:520px;object-fit:contain;border:1px solid var(--border);border-radius:8px;background:white;margin:8px 0;">` : group.imageAssetId ? `<div style="font-size:12px;color:var(--text3);margin-bottom:8px;">已附題組圖片：${escapeHtml(group.imageName || group.imageAssetId)}</div>` : ""}
+    ${materialHtml}
+  </div>`;
+}
+
+function renderCopyMaterialPreview(material) {
+  const rows = parseCopyMaterialRows(material || []);
+  return `<div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;background:white;">
+    <div style="display:grid;grid-template-columns:82px minmax(150px, .9fr) minmax(280px, 2fr);background:var(--surface2);font-size:12px;font-weight:800;color:var(--text2);">
+      <div style="padding:8px 10px;border-right:1px solid var(--border);">序號</div>
+      <div style="padding:8px 10px;border-right:1px solid var(--border);">欄名</div>
+      <div style="padding:8px 10px;">內容</div>
+    </div>
+    ${rows.map(row => `<div style="display:grid;grid-template-columns:82px minmax(150px, .9fr) minmax(280px, 2fr);border-top:1px solid var(--border);font-size:12px;line-height:1.5;">
+      <div style="padding:8px 10px;border-right:1px solid var(--border);font-family:var(--mono);font-weight:800;color:var(--blue);white-space:pre-wrap;">${escapeHtml(row.seq || "—")}</div>
+      <div style="padding:8px 10px;border-right:1px solid var(--border);font-weight:700;color:var(--text2);white-space:pre-wrap;">${escapeHtml(row.label)}</div>
+      <div style="padding:8px 10px;font-family:var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;">${escapeHtml(row.value)} <span style="color:var(--text3);font-weight:800;margin-left:8px;">COPY</span></div>
+    </div>`).join("")}
+  </div>`;
+}
+
+function shouldRenderCopyMaterial(group) {
+  const material = Array.isArray(group?.material) ? group.material : [];
+  if (group?.copyMode) return true;
+  return material.some(line => {
+    const text = String(line || "").trim();
+    return parseFieldTableRow(text) || parsePipeFieldLine(text) || parseSwiftFieldLine(text) || /^.{1,80}?[：:]\s*\S+/.test(text);
+  });
+}
+
+function parseCopyMaterialLine(line) {
+  const text = String(line || "").trim();
+  const tableRow = parseFieldTableRow(text);
+  if (tableRow) return tableRow;
+  const pipeRow = parsePipeFieldLine(text);
+  if (pipeRow) return pipeRow;
+  const match = text.match(/^(.{1,80}?)[：:]\s*(.+)$/);
+  if (match) {
+    const field = parseFieldLabel(match[1].trim());
+    return { ...field, value: match[2].trim() };
+  }
+  return { seq: "", label: "資料", value: text };
+}
+
+function parseFieldTableRow(line) {
+  const text = String(line || "").trim();
+  if (!text.startsWith("欄位表格列｜")) return null;
+  const parts = text.split("｜");
+  return {
+    seq: (parts[1] || "").trim(),
+    label: (parts[2] || "資料").trim() || "資料",
+    value: parts.slice(3).join("｜").trim()
+  };
+}
+
+function parsePipeFieldLine(line) {
+  const text = String(line || "").trim();
+  const delimiter = text.includes("｜") ? "｜" : text.includes("|") ? "|" : "";
+  if (!delimiter) return null;
+  const parts = text.split(delimiter).map(part => part.trim()).filter(Boolean);
+  if (parts.length < 2) return null;
+  const field = parseFieldLabel(parts[0]);
+  return { ...field, value: parts.slice(1).join("｜") };
+}
+
+function parseCopyMaterialRows(material) {
+  const rows = [];
+  const lines = (material || []).map(line => String(line || "").trim()).filter(Boolean);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const swiftField = parseSwiftFieldLine(line);
+    if (swiftField && i + 1 < lines.length && isLikelyFieldValueLine(lines[i + 1])) {
+      rows.push({ ...swiftField, value: lines[i + 1] });
+      i++;
+      continue;
+    }
+    rows.push(parseCopyMaterialLine(line));
+  }
+  return rows;
+}
+
+function parseSwiftFieldLine(line) {
+  const text = String(line || "").trim();
+  const match = text.match(/^([0-9]{2}[A-Z]?)\s+(.+)$/i);
+  if (!match) return null;
+  const name = match[2].trim();
+  if (!/[A-Za-z]/.test(name)) return null;
+  if (/[:：]/.test(text)) return null;
+  if (name.length > 60) return null;
+  return { seq: match[1].toUpperCase(), label: name };
+}
+
+function parseFieldLabel(label) {
+  const text = String(label || "").trim();
+  const leadingCode = text.match(/^([0-9]{2}[A-Z]?)\s*[：:]\s*(.+)$/i) || text.match(/^([0-9]{2}[A-Z]?)\s+(.+)$/i);
+  if (leadingCode) return { seq: leadingCode[1].toUpperCase(), label: leadingCode[2].trim() || "資料" };
+  const starMatch = text.match(/^(.*?)\s*\*?([0-9]{2}[A-Z]?)\s*$/i);
+  if (starMatch && /[A-Za-z]/.test(starMatch[1])) {
+    return { seq: starMatch[2].toUpperCase(), label: starMatch[1].trim() };
+  }
+  return { seq: "", label: text || "資料" };
+}
+
+function isLikelyFieldValueLine(line) {
+  const text = String(line || "").trim();
+  if (!text) return false;
+  if (/^(題目|答案|答案限制|詳解|題組|題幹)/.test(text)) return false;
+  if (parseSwiftFieldLine(text)) return false;
+  return true;
+}
+
+function renderSharedImagePreview(url, name = "") {
+  if (!url) return "";
+  return `<div class="q-preview" style="border-color:var(--blue);background:#f7fbff;">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
+      <div style="font-size:13px;font-weight:700;color:var(--blue);">共同參考圖</div>
+      <div style="font-size:12px;color:var(--text3);">${escapeHtml(name || "每題都會顯示")}</div>
+    </div>
+    <img src="${escapeAttr(url)}" alt="共同參考圖" style="display:block;width:100%;max-height:520px;object-fit:contain;border:1px solid var(--border);border-radius:8px;background:white;">
+    <div style="font-size:12px;color:var(--text3);margin-top:8px;">發布後學生在桌機與手機作答每一題都會看到此圖；手機可點圖放大。</div>
+  </div>`;
+}
+
+window.cancelPending = () => {
+  if (window._pendingQuiz?.sharedImagePreviewUrl) URL.revokeObjectURL(window._pendingQuiz.sharedImagePreviewUrl);
+  window._pendingQuiz = null;
+  renderReview();
+};
 
 window.publishQuiz = async () => {
   const pq = window._pendingQuiz;
   if (!pq) return;
+  if (pq.type === "question-bank-upload") {
+    await saveQuestionBankUpload(pq);
+    return;
+  }
+  if (pq.type === "bank-preview") {
+    await window.publishQuestionBank(pq.bankKey);
+    return;
+  }
   try {
     await addDoc(collection(db, "quizzes"), {
       name: pq.name, cls: pq.cls, questions: pq.questions,
+      subjectType: pq.subjectType || inferSubjectType(pq),
       status: "published", createdBy: auth.currentUser.uid,
       createdAt: serverTimestamp()
     });
     window._pendingQuiz = null;
     alert("✓ 題卷已發布！");
     await loadPublishedQuizzes();
-    showPanel("published");
+    window.showPanel("published");
   } catch(e) { alert("發布失敗：" + e.message); }
 };
 
+async function saveQuestionBankUpload(pq) {
+  if (pq.errors?.length) {
+    alert("目前仍有解析錯誤，請修正 Word 檔後重新上傳。");
+    return;
+  }
+  try {
+    const creator = auth.currentUser?.uid || "teacher";
+    setUploadStatus(pq.sharedImageFile ? "正在上傳共同參考圖..." : "正在寫入題庫...", "loading");
+    const sharedImage = await uploadSharedImage(pq.sharedImageFile, pq.bankName);
+    await uploadQuestionGroupImages(pq.questions, pq.bankName);
+    setUploadStatus("正在寫入題庫...", "loading");
+    await Promise.all(pq.questions.map(q => addDoc(collection(db, "question_banks"), {
+      chapter: pq.chapter,
+      bankName: pq.bankName,
+      cls: pq.cls,
+      num: q.num,
+      text: q.text,
+      options: q.options,
+      answer: q.answer,
+      type: q.type || "choice",
+      answerText: q.answerText || "",
+      acceptedAnswers: q.acceptedAnswers || [],
+      gradingMode: q.gradingMode || "strict",
+      explain: q.explain,
+      questionGroup: q.questionGroup || null,
+      subjectType: pq.subjectType || inferSubjectType({ fileName: pq.fileName, bankName: pq.bankName, chapter: pq.chapter, questions: pq.questions }),
+      groupMode: pq.groupMode === true,
+      skillQuestionType: pq.skillQuestionType || inferSkillQuestionType({ questions: pq.questions }),
+      shuffleWithinGroup: pq.shuffleWithinGroup === true,
+      sharedImageUrl: "",
+      sharedImageAssetId: sharedImage.assetId,
+      sharedImageName: sharedImage.name,
+      source: "upload",
+      status: "active",
+      createdBy: creator,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    })));
+    if (pq.sharedImagePreviewUrl) URL.revokeObjectURL(pq.sharedImagePreviewUrl);
+    window._pendingQuiz = null;
+    dbQuestionBanks = [];
+    alert(`✓ 已寫入題庫：「${pq.bankName}」\n可到題庫列表選擇發布練習或製作小考。`);
+    window.showPanel("bank-list");
+  } catch (e) {
+    alert("寫入題庫失敗：" + e.message);
+  }
+}
+
 async function loadPublishedQuizzes() {
   const snap = await getDocs(query(collection(db, "quizzes"), where("status", "==", "published")));
-  publishedQuizzes = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  publishedQuizzes = snap.docs.map(d => normalizeQuiz({ id: d.id, ...d.data() }))
+    .sort((a, b) => sortTimeDesc(a.createdAt, b.createdAt));
+}
+
+function normalizeQuiz(quiz) {
+  const questions = Array.isArray(quiz.questions) ? dedupeQuestions(quiz.questions) : [];
+  return { ...quiz, questions, questionCount: questions.length, subjectType: quiz.subjectType || inferSubjectType({ ...quiz, questions }) };
+}
+
+function dedupeQuestions(questions) {
+  const seen = new Set();
+  return (questions || []).filter(q => {
+    const key = questionDedupeKey(q);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function questionDedupeKey(q) {
+  const groupKey = q?.questionGroup?.id || q?.questionGroup?.title || "";
+  const optionKey = (q?.options || []).map(normalizeDedupeText).join("|");
+  return [
+    q?.type || "choice",
+    groupKey,
+    q?.originalNum ?? q?.num ?? "",
+    normalizeDedupeText(q?.text),
+    optionKey,
+    q?.answer ?? q?.answerText ?? ""
+  ].join("::");
+}
+
+function normalizeDedupeText(value) {
+  return String(value ?? "").replace(/\s+/g, " ").trim();
 }
 
 function renderPublished() {
   const el = document.getElementById("published-list");
+  if (isDevSession) {
+    el.innerHTML = devPermissionHtml("已發布題卷");
+    return;
+  }
   if (!publishedQuizzes.length) { el.innerHTML = '<div style="font-size:13px;color:var(--text3);text-align:center;padding:20px;">尚無已發布題卷</div>'; return; }
-  el.innerHTML = publishedQuizzes.map(q => `
+  const sortedQuizzes = [...publishedQuizzes].sort((a, b) => sortTimeDesc(a.createdAt, b.createdAt));
+  el.innerHTML = sortedQuizzes.map(q => {
+    const mobileMark = q.quizType === "mobile-card" ? '<span class="badge badge-blue">手機版</span>' : '';
+    const fillMark = hasFillQuestions(q.questions) && q.quizType !== "mobile-card" ? '<span class="badge badge-gray" style="color:var(--danger);border-color:var(--danger);">填充・限桌機</span>' : '';
+    return `
     <div class="quiz-item">
       <div class="quiz-icon">📋</div>
       <div style="flex:1"><div style="font-size:14px;font-weight:500;">${q.name}</div>
       <div style="font-size:12px;color:var(--text3);margin-top:2px;">${q.cls}・${q.questions.length} 題</div></div>
+      ${mobileMark}
+      ${fillMark}
       <span class="badge badge-lo">已發布</span>
       <button class="btn btn-sm" style="margin-left:8px;" onclick="downloadPublishedQuiz('${q.id}')">下載題目</button>
       <button class="btn btn-sm" style="margin-left:8px;color:var(--danger);border-color:var(--danger);" onclick="deletePublishedQuiz('${q.id}','${q.name}')">刪除</button>
-    </div>`).join('');
-  publishedQuizzes.forEach(q => console.log("已渲染刪除按鈕", q.id));
+    </div>`;
+  }).join('');
+  sortedQuizzes.forEach(q => console.log("已渲染刪除按鈕", q.id));
 }
 
 window.downloadPublishedQuiz = (quizId) => {
@@ -487,12 +2224,13 @@ window.downloadPublishedQuiz = (quizId) => {
 1. 題目卷（僅題目與選項）
 2. 答案 + 詳解
 3. 題目在前，中間有答案，後面有詳解
+4. 一題一答案一詳解
 
-請輸入 1 / 2 / 3`, "1");
+請輸入 1 / 2 / 3 / 4`, "1");
   if (!option) return;
-  const typeMap = { "1": "paper", "2": "answer_explanation", "3": "full" };
+  const typeMap = { "1": "paper", "2": "answer_explanation", "3": "full", "4": "interleaved" };
   const selectedType = typeMap[option.trim()];
-  if (!selectedType) return alert("下載取消：請輸入 1、2 或 3。");
+  if (!selectedType) return alert("下載取消：請輸入 1、2、3 或 4。");
   try {
     downloadQuizAsDocx(quiz, selectedType);
   } catch (e) {
@@ -543,6 +2281,27 @@ async function downloadQuizAsDocx(quiz, downloadType) {
 function buildQuizDownloadLines(quiz, downloadType) {
   const questions = Array.isArray(quiz.questions) ? quiz.questions : [];
   const lines = [];
+  if (downloadType === "interleaved") {
+    lines.push({
+      text: `${quiz.name || "未命名題卷"}    班級：＿＿＿＿    學號：＿＿＿＿    姓名：＿＿＿＿`,
+      style: "paperHeader"
+    });
+    lines.push({ text: "" });
+    questions.forEach((q, i) => {
+      const options = Array.isArray(q.options) ? q.options : [];
+      const answerIdx = typeof q.answer === "number" ? q.answer : -1;
+      const answerLabel = answerIdx >= 0 ? (OPTS[answerIdx] || `選項${answerIdx + 1}`) : "未設定";
+      const answerText = answerIdx >= 0 ? (options[answerIdx] || "") : "";
+      lines.push({ text: `${i + 1}. ${q.text || ""}`, style: "question" });
+      options.forEach((opt, idx) => {
+        lines.push({ text: `(${OPTS[idx]}) ${opt || ""}`, style: "option" });
+      });
+      lines.push({ text: `答案：${answerLabel}${answerText ? ` ${answerText}` : ""}` });
+      lines.push({ text: `詳解：${getQuestionExplanation(q)}` });
+      lines.push({ text: "" });
+    });
+    return lines;
+  }
   if (downloadType === "paper" || downloadType === "full") {
     lines.push({
       text: `${quiz.name || "未命名題卷"}    班級：＿＿＿＿    學號：＿＿＿＿    姓名：＿＿＿＿`,
@@ -671,61 +2430,276 @@ window.deletePublishedQuiz = async (quizId, quizName) => {
 // ======== 會員系統 ========
 window.filterStu = (btn, cls) => {
   document.querySelectorAll("#panel-stu-list .filter-btn").forEach(b => b.classList.remove("on"));
-  btn.classList.add("on"); stuFilterClass = cls; renderStuList();
+  btn.classList.add("on");
+  stuFilterClass = cls;
+  memberListMode = 'class';
+  memberSearchTerm = '';
+  const input = document.getElementById("member-search");
+  if (input) input.value = "";
+  renderStuList();
 };
+
+window.showAllMembers = () => {
+  document.querySelectorAll("#panel-stu-list .filter-btn").forEach(b => b.classList.remove("on"));
+  memberListMode = 'all';
+  memberSearchTerm = '';
+  const input = document.getElementById("member-search");
+  if (input) input.value = "";
+  renderStuList();
+};
+
+window.searchMember = () => {
+  const input = document.getElementById("member-search");
+  memberSearchTerm = (input?.value || "").trim().toLowerCase();
+  if (!memberSearchTerm) { alert("請輸入姓名或 Email 關鍵字。"); return; }
+  document.querySelectorAll("#panel-stu-list .filter-btn").forEach(b => b.classList.remove("on"));
+  memberListMode = 'search';
+  renderStuList();
+};
+
+window.clearMemberSearch = () => {
+  memberListMode = 'class';
+  memberSearchTerm = '';
+  const input = document.getElementById("member-search");
+  if (input) input.value = "";
+  document.querySelectorAll("#panel-stu-list .filter-btn").forEach(b => b.classList.remove("on"));
+  const btn = document.querySelector("#panel-stu-list .filter-btn");
+  if (btn) btn.classList.add("on");
+  stuFilterClass = '201';
+  renderStuList();
+};
+
+function devPermissionHtml(areaName) {
+  return `<div style="color:var(--warn);text-align:center;padding:24px;line-height:1.8;">
+    本機快速登入目前只用來預覽老師端介面。<br>
+    「${areaName}」需要讀取正式 Firebase 會員資料，必須用 <strong>${TEACHER_EMAIL}</strong> 正式登入才有權限。<br>
+    請到正式站或本機首頁用 Email + 密碼登入老師帳號。
+  </div>`;
+}
+
+function blockDevDataRead(el, areaName, countId = null) {
+  if (!isDevSession) return false;
+  if (countId) document.getElementById(countId).textContent = "本機快速登入不讀取正式資料";
+  el.innerHTML = devPermissionHtml(areaName);
+  return true;
+}
+
+function blockDevAction(actionName) {
+  if (!isDevSession) return false;
+  alert(`${actionName} 需要正式 Firebase 權限。請用 ${TEACHER_EMAIL} 正式登入老師帳號。`);
+  return true;
+}
+
+window.copyMemberEmails = async () => {
+  if (blockDevAction("複製會員 Email")) return;
+  try {
+    const emails = await getAllMemberEmails();
+    if (!emails.length) { alert("目前沒有可複製的會員 Email。"); return; }
+    await copyText(emails.join(", "));
+    alert(`已複製 ${emails.length} 個會員 Email。`);
+  } catch(e) {
+    alert("複製會員 Email 失敗：" + e.message);
+  }
+};
+
+window.copyLoginNotice = async () => {
+  try {
+    await copyText(getLoginNoticeText());
+    alert("已複製登入方式通知文字。");
+  } catch(e) {
+    alert("複製通知文字失敗：" + e.message);
+  }
+};
+
+window.openLoginNoticeMail = async () => {
+  if (blockDevAction("開啟寄信草稿")) return;
+  try {
+    const emails = await getAllMemberEmails();
+    if (!emails.length) { alert("目前沒有可寄送的會員 Email。"); return; }
+    const subject = "國貿丙檢練習平台登入方式調整通知";
+    const body = getLoginNoticeText();
+    const mailto = `mailto:?bcc=${encodeURIComponent(emails.join(","))}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    if (mailto.length > 1800) {
+      await copyText(body);
+      alert("收件人較多，已複製通知文字。請再按「複製會員 Email」取得收件人後，用 Gmail 手動寄出。");
+      return;
+    }
+    window.location.href = mailto;
+  } catch(e) {
+    alert("開啟寄信草稿失敗：" + e.message);
+  }
+};
+
+function getLoginNoticeText() {
+  return `各位同學好：
+
+國貿丙檢練習平台登入方式已調整，請改用 Email + 密碼登入。
+
+登入網址：
+https://guomaoexam.web.app
+
+登入啟用碼：
+請使用自己 Email 的 @ 前面那一段。
+
+範例：
+如果 Email 是 abc123@cloud.ssvs.tp.edu.tw
+啟用碼就是 abc123
+
+登入後如要變更密碼，可在系統右上方使用「變更密碼」。
+若無法登入，請回覆老師你的姓名與 Email。`;
+}
+
+async function getAllMemberEmails() {
+  const snap = await getDocs(collection(db, "users"));
+  return [...new Set(snap.docs
+    .map(d => (d.data().email || "").trim())
+    .filter(email => email && email !== TEACHER_EMAIL))]
+    .sort((a, b) => a.localeCompare(b));
+}
+
+async function copyText(text) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.style.position = "fixed";
+  area.style.left = "-9999px";
+  document.body.appendChild(area);
+  area.select();
+  document.execCommand("copy");
+  area.remove();
+}
 
 async function renderStuList() {
   const el = document.getElementById("stu-list-content");
+  if (blockDevDataRead(el, "學生名單", "stu-count")) return;
   el.innerHTML = '<div style="font-size:13px;color:var(--text3);text-align:center;padding:20px;">載入中...</div>';
   try {
-    const q = stuFilterClass
-      ? query(collection(db, "users"), where("role", "==", "student"), where("class", "==", stuFilterClass))
-      : query(collection(db, "users"), where("role", "==", "student"));
-    const snap = await getDocs(q);
-    const students = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-      .filter(s => s.status === "active" && s.disabled !== true)
-      .sort((a, b) => (a.class || '').localeCompare(b.class || '') || (a.name || '').localeCompare(b.name || ''));
-    document.getElementById("stu-count").textContent = `共 ${students.length} 位`;
-    if (!students.length) { el.innerHTML = '<div style="font-size:13px;color:var(--text3);text-align:center;padding:20px;">尚無學生</div>'; return; }
+    let docs = [];
+    if (memberListMode === 'class') {
+      const q = stuFilterClass === "社青"
+        ? query(collection(db, "users"), where("role", "==", "public"))
+        : query(collection(db, "users"), where("role", "==", "student"), where("class", "==", stuFilterClass));
+      const snap = await getDocs(q);
+      docs = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .filter(s => s.status === "active" && s.disabled !== true);
+    } else {
+      const snap = await getDocs(collection(db, "users"));
+      docs = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .filter(s => (s.email || "") !== TEACHER_EMAIL);
+    }
+    docs = await autoFillMissingStudentIds(docs);
+    if (memberListMode === 'search') {
+      docs = docs.filter(s => memberMatchesSearch(s, memberSearchTerm));
+    }
+    const members = docs.sort((a, b) => memberSortKey(a).localeCompare(memberSortKey(b)) || (a.name || '').localeCompare(b.name || ''));
+    const title = memberListMode === 'all' ? '全部會員' : memberListMode === 'search' ? `查詢「${memberSearchTerm}」` : stuFilterClass;
+    document.getElementById("stu-count").textContent = `${title}・共 ${members.length} 位`;
+    if (!members.length) {
+      el.innerHTML = `<div style="font-size:13px;color:var(--text3);text-align:center;padding:20px;">${title} 目前沒有符合的會員</div>`;
+      return;
+    }
     el.innerHTML = `<table class="q-table" style="width:100%">
-      <thead><tr><th>姓名</th><th>班級</th><th>學校</th><th>Email</th><th>註冊時間</th><th style="text-align:center;">操作</th></tr></thead>
-      <tbody>${students.map(s => {
-        const date = s.createdAt?.toDate ? s.createdAt.toDate().toLocaleDateString('zh-TW') : '—';
-        return `<tr>
-          <td style="font-weight:500;">${s.name || '—'}</td>
-          <td><span style="background:var(--surface2);padding:2px 8px;border-radius:4px;font-size:12px;">${s.class || '—'}</span></td>
-          <td style="font-size:12px;color:var(--text2);">${s.school || '—'}</td>
-          <td style="font-size:12px;color:var(--text2);">${s.email || '—'}</td>
-          <td style="font-size:12px;color:var(--text3);">${date}</td>
-          <td style="text-align:center;">
-            <button class="btn btn-sm" style="color:var(--danger);border-color:var(--danger);" onclick="suspendUser('${s.id}','${s.name}')">停權</button>
-          </td>
-        </tr>`;
-      }).join('')}</tbody></table>`;
+      <thead><tr><th>姓名</th><th>身份</th><th>班級/職業</th><th>學號</th><th>Email</th><th>狀態</th><th>方案</th><th>註冊時間</th><th style="text-align:center;">操作</th></tr></thead>
+      <tbody>${members.map(renderMemberRow).join('')}</tbody></table>`;
   } catch(e) { el.innerHTML = `<div style="color:var(--danger);text-align:center;padding:20px;">讀取失敗：${e.message}</div>`; }
 }
 
+function memberMatchesSearch(member, term) {
+  if (!term) return true;
+  return [member.name, displayStudentId(member), member.email, member.class, member.school, member.occupation, member.purpose]
+    .some(v => String(v || "").toLowerCase().includes(term));
+}
+
+async function autoFillMissingStudentIds(members) {
+  const updates = [];
+  members.forEach(member => {
+    if (member.role !== "student" || member.studentId) return;
+    const inferredStudentId = inferStudentIdFromEmail(member.email);
+    if (!inferredStudentId) return;
+    member.studentId = inferredStudentId;
+    updates.push(updateDoc(doc(db, "users", member.id), {
+      studentId: inferredStudentId,
+      updatedAt: serverTimestamp()
+    }).catch(e => console.warn("自動補入學號失敗", member.id, e)));
+  });
+  if (updates.length) await Promise.all(updates);
+  return members;
+}
+
+function displayStudentId(member) {
+  if (member.role !== "student") return "—";
+  return member.studentId || inferStudentIdFromEmail(member.email) || "—";
+}
+
+function inferStudentIdFromEmail(email) {
+  const localPart = String(email || "").split("@")[0];
+  return localPart.match(/\d{5}/)?.[0] || "";
+}
+
+function memberSortKey(member) {
+  if (member.role === "public") return "社青";
+  return member.class || "";
+}
+
+function memberStatusLabel(member) {
+  if (member.disabled === true || member.status === "disabled") return { text: "停權", cls: "badge-hi" };
+  if (member.status === "pending") return { text: "待補資料", cls: "badge-md" };
+  return { text: "可使用", cls: "badge-lo" };
+}
+
+function renderMemberRow(member) {
+  const date = member.createdAt?.toDate ? member.createdAt.toDate().toLocaleDateString('zh-TW') : '—';
+  const roleText = member.role === "public" ? "社青" : "學生";
+  const classText = member.role === "public" ? (member.occupation || '—') : (member.class || '—');
+  const studentIdText = displayStudentId(member);
+  const status = memberStatusLabel(member);
+  const name = member.name || '—';
+  const email = member.email || '—';
+  return `<tr>
+    <td style="font-weight:500;">${name}</td>
+    <td><span style="background:var(--surface2);padding:2px 8px;border-radius:4px;font-size:12px;">${roleText}</span></td>
+    <td style="font-size:12px;color:var(--text2);">${classText}</td>
+    <td style="font-size:12px;color:var(--text2);">${studentIdText}</td>
+    <td style="font-size:12px;color:var(--text2);">${email}</td>
+    <td><span class="badge ${status.cls}">${status.text}</span></td>
+    <td><span class="badge ${member.plan === 'paid' ? 'badge-blue' : 'badge-gray'}">${member.plan === 'paid' ? '付費' : '免費'}</span></td>
+    <td style="font-size:12px;color:var(--text3);">${date}</td>
+    <td style="text-align:center;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;">
+      ${member.status === "pending" ? `<button class="btn btn-sm btn-primary" onclick="approveUser(${jsArg(member.id)},${jsArg(member.name)})">核准</button>` : ""}
+      ${member.disabled === true || member.status === "disabled" ? `<button class="btn btn-sm btn-primary" onclick="reactivateUser(${jsArg(member.id)},${jsArg(member.name)})">復權</button>` : `<button class="btn btn-sm" style="color:var(--danger);border-color:var(--danger);" onclick="suspendUser(${jsArg(member.id)},${jsArg(member.name)})">停權</button>`}
+      <button class="btn btn-sm" onclick="openMemberPasswordAssist(${jsArg(member.email)},${jsArg(member.name)})">密碼協助</button>
+      <button class="btn btn-sm" onclick="toggleMemberPlan(${jsArg(member.id)},${jsArg(member.name)},${jsArg(member.plan || 'free')})">${member.plan === 'paid' ? '改免費' : '改付費'}</button>
+      <button class="btn btn-sm" style="color:var(--danger);border-color:var(--danger);" onclick="deleteUserData(${jsArg(member.id)},${jsArg(member.name)},${jsArg(member.email)})">退回重填</button>
+    </td>
+  </tr>`;
+}
 async function renderPending() {
   const el = document.getElementById("pending-content");
+  if (blockDevDataRead(el, "待審核", "pending-count")) return;
   el.innerHTML = '<div style="font-size:13px;color:var(--text3);text-align:center;padding:20px;">載入中...</div>';
   try {
     const snap = await getDocs(query(collection(db, "users"), where("role", "==", "student"), where("status", "==", "pending")));
-    const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const list = await autoFillMissingStudentIds(snap.docs.map(d => ({ id: d.id, ...d.data() })));
     document.getElementById("pending-count").textContent = `共 ${list.length} 位待審核`;
     if (!list.length) { el.innerHTML = '<div style="font-size:13px;color:var(--text3);text-align:center;padding:20px;">目前沒有待審核學生 ✓</div>'; return; }
     el.innerHTML = `<table class="q-table" style="width:100%">
-      <thead><tr><th>姓名</th><th>班級</th><th>學校</th><th>Email</th><th>申請時間</th><th style="text-align:center;">操作</th></tr></thead>
+      <thead><tr><th>姓名</th><th>班級</th><th>學號</th><th>學校</th><th>Email</th><th>申請時間</th><th style="text-align:center;">操作</th></tr></thead>
       <tbody>${list.map(s => {
         const date = s.createdAt?.toDate ? s.createdAt.toDate().toLocaleDateString('zh-TW') : '—';
         return `<tr>
           <td style="font-weight:500;">${s.name || '—'}</td>
           <td><span style="background:var(--warn-light);padding:2px 8px;border-radius:4px;font-size:12px;color:var(--warn);">${s.class || '—'}</span></td>
+          <td style="font-size:12px;color:var(--text2);">${displayStudentId(s)}</td>
           <td style="font-size:12px;color:var(--text2);">${s.school || '—'}</td>
           <td style="font-size:12px;color:var(--text2);">${s.email || '—'}</td>
           <td style="font-size:12px;color:var(--text3);">${date}</td>
-          <td style="text-align:center;display:flex;gap:6px;justify-content:center;">
-            <button class="btn btn-sm btn-primary" onclick="approveUser('${s.id}','${s.name}')">✓ 核准</button>
-            <button class="btn btn-sm" style="color:var(--danger);border-color:var(--danger);" onclick="rejectUser('${s.id}','${s.name}')">✗ 拒絕</button>
+          <td style="text-align:center;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;">
+            <button class="btn btn-sm btn-primary" onclick="approveUser(${jsArg(s.id)},${jsArg(s.name)})">✓ 核准</button>
+            <button class="btn btn-sm" onclick="sendMemberPasswordReset(${jsArg(s.email)},${jsArg(s.name)})">重設密碼</button>
+            <button class="btn btn-sm" style="color:var(--danger);border-color:var(--danger);" onclick="rejectUser(${jsArg(s.id)},${jsArg(s.name)})">退回重填</button>
           </td>
         </tr>`;
       }).join('')}</tbody></table>`;
@@ -737,12 +2711,13 @@ window.approveUser = async (uid, name) => {
   await updateDoc(doc(db, "users", uid), { status: "active", approvedAt: serverTimestamp(), approvedBy: auth.currentUser.uid });
   alert(`✓ 已核准 ${name}`);
   renderPending();
+  renderStuList();
 };
 
 window.rejectUser = async (uid, name) => {
-  if (!confirm(`確定拒絕「${name}」的申請？這將刪除其帳號資料。`)) return;
+  if (!confirm(`確定退回「${name}」的申請？這會刪除 Firestore 個資，登入帳號仍保留；對方可用原 Email/密碼登入後重新填資料。`)) return;
   await deleteDoc(doc(db, "users", uid));
-  alert(`已拒絕 ${name} 的申請`);
+  alert(`已退回 ${name} 的申請，可請對方重新登入填資料。`);
   renderPending();
 };
 
@@ -755,8 +2730,76 @@ window.suspendUser = async (uid, name) => {
   renderDisabledUsers();
 };
 
+window.openMemberPasswordAssist = (email, name) => {
+  if (!email) { alert("這筆會員沒有 Email，無法協助密碼。"); return; }
+  const defaultPassword = getDefaultPasswordFromEmail(email);
+  const wrap = document.createElement("div");
+  wrap.className = "account-dialog-backdrop";
+  wrap.innerHTML = `
+    <div class="account-dialog">
+      <div class="account-dialog-title">密碼協助</div>
+      <div class="account-dialog-sub">${name || email}<br>${email}</div>
+      <div class="form-row">
+        <label class="form-label">登入啟用碼（Email 的 @ 前字串）</label>
+        <div class="account-password-field">
+          <input class="form-input" id="assist-default-pass" type="password" value="${escapeAttr(defaultPassword)}" readonly>
+          <button class="account-password-toggle" type="button" data-target="assist-default-pass" aria-label="顯示預設密碼" title="顯示密碼">&#128065;</button>
+        </div>
+      </div>
+      <div class="password-assist-note">請學生使用 Email 與此啟用碼登入；若已自行改過密碼，可寄出重設信，或請學生回覆老師協助確認。</div>
+      <div class="account-dialog-actions">
+        <button class="btn" id="assist-close">關閉</button>
+        <button class="btn" id="assist-copy">複製啟用碼</button>
+        <button class="btn btn-primary" id="assist-reset">寄重設信</button>
+      </div>
+    </div>`;
+  document.body.appendChild(wrap);
+  wrap.querySelector(".account-password-toggle").addEventListener("click", () => {
+    const input = wrap.querySelector("#assist-default-pass");
+    const willShow = input.type === "password";
+    input.type = willShow ? "text" : "password";
+  });
+  wrap.querySelector("#assist-close").addEventListener("click", () => wrap.remove());
+  wrap.querySelector("#assist-copy").addEventListener("click", async () => {
+    await copyText(defaultPassword);
+    alert("已複製啟用碼。");
+  });
+  wrap.querySelector("#assist-reset").addEventListener("click", async () => {
+    await sendMemberPasswordReset(email, name, false);
+  });
+};
+
+function getDefaultPasswordFromEmail(email) {
+  return String(email || "").split("@")[0] || "";
+}
+
+function escapeAttr(value) {
+  return String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+}
+
+window.sendMemberPasswordReset = async (email, name, askConfirm = true) => {
+  if (!email) { alert("這筆會員沒有 Email，無法寄送重設密碼信。"); return; }
+  if (askConfirm && !confirm(`要寄送密碼重設信給「${name || email}」嗎？\n${email}`)) return;
+  try {
+    await sendPasswordResetEmail(auth, email);
+    alert("已送出密碼重設信。若對方未收到，請檢查垃圾郵件或確認 Authentication 內是否仍有此登入帳號。");
+  } catch(e) {
+    alert("寄送失敗：" + friendlyAuthError(e));
+  }
+};
+
+window.toggleMemberPlan = async (uid, name, currentPlan) => {
+  const nextPlan = currentPlan === "paid" ? "free" : "paid";
+  if (!confirm(`確定將「${name}」改為${nextPlan === "paid" ? "付費" : "免費"}方案？`)) return;
+  await updateDoc(doc(db, "users", uid), { plan: nextPlan, planUpdatedAt: serverTimestamp(), planUpdatedBy: auth.currentUser.uid });
+  alert(`已更新 ${name} 的方案。`);
+  renderStuList();
+  renderPublicList();
+};
+
 async function renderPublicList() {
   const el = document.getElementById("public-content");
+  if (blockDevDataRead(el, "社會人士", "public-count")) return;
   el.innerHTML = '<div style="font-size:13px;color:var(--text3);text-align:center;padding:20px;">載入中...</div>';
   try {
     const snap = await getDocs(query(collection(db, "users"), where("role", "==", "public")));
@@ -776,8 +2819,11 @@ async function renderPublicList() {
           <td style="font-size:12px;color:var(--text2);">${s.email || '—'}</td>
           <td><span class="badge ${s.plan === 'paid' ? 'badge-blue' : 'badge-gray'}">${s.plan === 'paid' ? '付費' : '免費'}</span></td>
           <td style="font-size:12px;color:var(--text3);">${date}</td>
-          <td style="text-align:center;">
-            <button class="btn btn-sm" style="color:var(--danger);border-color:var(--danger);" onclick="suspendUser('${s.id}','${s.name}')">停權</button>
+          <td style="text-align:center;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;">
+            <button class="btn btn-sm" onclick="sendMemberPasswordReset(${jsArg(s.email)},${jsArg(s.name)})">重設密碼</button>
+            <button class="btn btn-sm" onclick="toggleMemberPlan(${jsArg(s.id)},${jsArg(s.name)},${jsArg(s.plan || 'free')})">${s.plan === 'paid' ? '改免費' : '改付費'}</button>
+            <button class="btn btn-sm" style="color:var(--danger);border-color:var(--danger);" onclick="suspendUser(${jsArg(s.id)},${jsArg(s.name)})">停權</button>
+            <button class="btn btn-sm" style="color:var(--danger);border-color:var(--danger);" onclick="deleteUserData(${jsArg(s.id)},${jsArg(s.name)},${jsArg(s.email)})">只刪個資</button>
           </td>
         </tr>`;
       }).join('')}</tbody></table>`;
@@ -788,6 +2834,7 @@ async function renderPublicList() {
 
 async function renderDisabledUsers() {
   const el = document.getElementById("disabled-content");
+  if (blockDevDataRead(el, "停權管理", "disabled-count")) return;
   el.innerHTML = '<div style="font-size:13px;color:var(--text3);text-align:center;padding:20px;">載入中...</div>';
   try {
     const snap = await getDocs(collection(db, "users"));
@@ -809,9 +2856,10 @@ async function renderDisabledUsers() {
           <td style="font-size:12px;color:var(--text2);">${u.email || '—'}</td>
           <td><span style="background:var(--surface2);padding:2px 8px;border-radius:4px;font-size:12px;">${u.role || '—'}</span></td>
           <td style="font-size:12px;color:var(--text3);">${dt}</td>
-          <td style="text-align:center;display:flex;gap:6px;justify-content:center;">
-            <button class="btn btn-sm btn-primary" onclick="reactivateUser('${u.id}','${u.name}')">復權</button>
-            <button class="btn btn-sm" style="color:var(--danger);border-color:var(--danger);" onclick="deleteUserData('${u.id}','${u.name}')">刪除資料</button>
+          <td style="text-align:center;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;">
+            <button class="btn btn-sm btn-primary" onclick="reactivateUser(${jsArg(u.id)},${jsArg(u.name)})">復權</button>
+            <button class="btn btn-sm" onclick="sendMemberPasswordReset(${jsArg(u.email)},${jsArg(u.name)})">重設密碼</button>
+            <button class="btn btn-sm" style="color:var(--danger);border-color:var(--danger);" onclick="deleteUserData(${jsArg(u.id)},${jsArg(u.name)},${jsArg(u.email)})">只刪個資</button>
           </td>
         </tr>`;
       }).join('')}</tbody></table>`;
@@ -827,11 +2875,14 @@ window.reactivateUser = async (uid, name) => {
   renderPublicList();
 };
 
-window.deleteUserData = async (uid, name) => {
-  if (!confirm(`確定刪除「${name}」的 users 資料？此動作無法復原。`)) return;
+window.deleteUserData = async (uid, name, email) => {
+  if (!confirm(`確定只刪除「${name || email}」的會員個資？\n\n這只會刪除 Firestore users 資料，不會刪除 Firebase Authentication 登入帳號。\n\n刪除後，對方必須用原 Email/密碼登入，系統才會讓他重新填資料；如果想讓同一個 Email 重新註冊新帳號，還必須到 Firebase Authentication 刪除登入帳號。`)) return;
   await deleteDoc(doc(db, "users", uid));
-  alert(`已刪除 ${name} 的資料`);
+  alert(`已刪除 ${name || email} 的會員個資。登入帳號仍保留。`);
   renderDisabledUsers();
+  renderStuList();
+  renderPublicList();
+  renderPending();
 };
 
 async function renderPasswordSetupPanel() {
@@ -921,6 +2972,16 @@ window.exportPasswordSetup = async (done) => {
   a.click();
 };
 
+function jsArg(value) {
+  return `'${String(value ?? "")
+    .replace(/\\/g, "\\\\")
+    .replace(/'/g, "\\'")
+    .replace(/\r/g, "\\r")
+    .replace(/\n/g, "\\n")
+    .replace(/</g, "\\x3C")
+    .replace(/&/g, "\\x26")}'`;
+}
+
 // ======== 成績系統 ========
 let scoreClass = '201';
 window.pickScoreClass = async (btn, cls) => {
@@ -928,31 +2989,605 @@ window.pickScoreClass = async (btn, cls) => {
   btn.classList.add("on"); scoreClass = cls; renderScores();
 };
 
+window.pickScoreQuiz = (value) => {
+  selectedScoreQuiz = value;
+  renderScores();
+};
+
+window.pickScoreSubjectFilter = (value) => {
+  scoreSubjectFilter = value;
+  selectedScoreQuiz = '';
+  renderScores();
+};
+
+window.refreshScoresNow = () => {
+  renderScores();
+};
+
+function startScoreAutoCheck() {
+  stopScoreAutoCheck();
+  scoreRefreshTimer = setInterval(checkScoreUpdates, 30000);
+}
+
+function stopScoreAutoCheck() {
+  if (scoreRefreshTimer) clearInterval(scoreRefreshTimer);
+  scoreRefreshTimer = null;
+}
+
+async function checkScoreUpdates() {
+  if (!document.getElementById("panel-scores")?.classList.contains("on")) return;
+  if (!scoreLastRefreshAt || isDevSession) return;
+  try {
+    const [snap, quizSnap] = await Promise.all([
+      scoreClass === '社青'
+        ? getDocs(query(collection(db, "results"), where("role", "==", "public")))
+        : getDocs(query(collection(db, "results"), where("class", "==", scoreClass))),
+      getDocs(query(collection(db, "quizzes"), where("status", "==", "published")))
+    ]);
+    const quizMap = new Map(quizSnap.docs.map(d => [d.id, { id: d.id, ...d.data() }]));
+    const rows = filterResultsByScoreSubject(snap.docs.map(d => d.data()), quizMap);
+    const latest = maxResultTime(rows);
+    if (latest > scoreLastResultTime) showScoreUpdateNotice();
+  } catch (e) {
+    console.warn("檢查新成績失敗", e);
+  }
+}
+
+function showScoreUpdateNotice() {
+  const notice = document.getElementById("score-update-notice");
+  if (!notice) return;
+  notice.style.display = "flex";
+}
+
+function maxResultTime(results) {
+  return (results || []).reduce((max, result) => Math.max(max, timeValue(result.createdAt)), 0);
+}
+
+function filterResultsByScoreSubject(results, quizMap) {
+  if (scoreSubjectFilter === "all") return results || [];
+  return (results || []).filter(result => resultSubjectType(result, quizMap) === scoreSubjectFilter);
+}
+
+function resultSubjectType(result, quizMap) {
+  const quiz = quizMap?.get?.(result.quizId);
+  if (quiz) return quizSubjectType(quiz);
+  return inferSubjectType({ subjectType: result.subjectType, name: result.quizName, quizType: result.quizType });
+}
+
+function quizSubjectType(quiz) {
+  return quiz.quizType === "mobile-card" ? "skill" : inferSubjectType(quiz);
+}
+
+function scoreSubjectLabel(quiz) {
+  return quizSubjectType(quiz) === "skill" ? "術科" : "學科";
+}
+
+function scoreSubjectFilterText() {
+  if (scoreSubjectFilter === "skill") return "術科";
+  if (scoreSubjectFilter === "academic") return "學科";
+  return "全部";
+}
+
 async function renderScores() {
   const el = document.getElementById("scores-content");
+  if (blockDevDataRead(el, "成績冊")) return;
   el.innerHTML = '<div style="font-size:13px;color:var(--text3);text-align:center;padding:20px;">載入中...</div>';
   try {
-    const q = scoreClass === 'public'
-      ? query(collection(db, "student_stats"), where("role", "==", "public"))
-      : query(collection(db, "student_stats"), where("class", "==", scoreClass));
-    const snap = await getDocs(q);
-    const list = snap.docs.map(d => d.data()).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-    if (!list.length) { el.innerHTML = '<div style="font-size:13px;color:var(--text3);text-align:center;padding:20px;">尚無成績記錄</div>'; return; }
-    el.innerHTML = `<table class="q-table" style="width:100%">
-      <thead><tr><th>姓名</th>${scoreClass !== 'public' ? '<th>班級</th>' : '<th>職業</th>'}<th style="text-align:center;">10題練習</th><th style="text-align:center;">考全部</th><th>題卷</th></tr></thead>
-      <tbody>${list.map(s => {
-        const avg10 = s.practice10Count ? Math.round(s.practice10Total / s.practice10Count) : null;
-        const avgAll = s.examAllCount ? Math.round(s.examAllTotal / s.examAllCount) : null;
-        const c = (score) => score >= 80 ? 'var(--accent)' : score >= 60 ? 'var(--warn)' : 'var(--danger)';
-        return `<tr>
-          <td style="font-weight:500;">${s.name || '—'}</td>
-          <td><span style="background:var(--surface2);padding:2px 8px;border-radius:4px;font-size:12px;">${scoreClass !== 'public' ? (s.class || '—') : (s.occupation || '—')}</span></td>
-          <td style="text-align:center;">${s.practice10Count ? `${s.practice10Count}次 / <span style="font-weight:600;color:${c(avg10)}">${avg10}分</span>` : '<span style="color:var(--text3)">—</span>'}</td>
-          <td style="text-align:center;">${s.examAllCount ? `${s.examAllCount}次 / <span style="font-weight:600;color:${c(avgAll)}">${avgAll}分</span>` : '<span style="color:var(--text3)">—</span>'}</td>
-          <td style="font-size:12px;color:var(--text3);">${s.quizName || '—'}</td>
-        </tr>`;
-      }).join('')}</tbody></table>`;
+    const [memberSnap, resultSnap, quizSnap, legacyStatSnap] = await Promise.all([
+      scoreClass === '社青'
+        ? getDocs(query(collection(db, "users"), where("role", "==", "public")))
+        : getDocs(query(collection(db, "users"), where("role", "==", "student"), where("class", "==", scoreClass))),
+      scoreClass === '社青'
+        ? getDocs(query(collection(db, "results"), where("role", "==", "public")))
+        : getDocs(query(collection(db, "results"), where("class", "==", scoreClass))),
+      getDocs(query(collection(db, "quizzes"), where("status", "==", "published"))),
+      scoreClass === '社青'
+        ? getDocs(query(collection(db, "student_stats"), where("role", "==", "public")))
+        : getDocs(query(collection(db, "student_stats"), where("class", "==", scoreClass)))
+    ]);
+
+    const quizMap = new Map(quizSnap.docs.map(d => [d.id, { id: d.id, ...d.data() }]));
+    const allQuizzes = quizSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const quizzes = allQuizzes
+      .filter(q => scoreClass === '社青' || q.cls === scoreClass || q.cls === "全部班級")
+      .filter(q => scoreSubjectFilter === "all" || quizSubjectType(q) === scoreSubjectFilter)
+      .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+    if (selectedScoreQuiz && !quizzes.some(q => q.id === selectedScoreQuiz)) selectedScoreQuiz = '';
+
+    const members = memberSnap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .filter(s => s.status === "active" && s.disabled !== true)
+      .sort((a, b) => memberSortKey(a).localeCompare(memberSortKey(b)) || (a.name || '').localeCompare(b.name || ''));
+    const resultRows = filterResultsByScoreSubject(resultSnap.docs.map(d => ({ id: d.id, ...d.data() })), quizMap)
+      .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+    const legacyAllStats = legacyStatSnap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .filter(stat => Number(stat.examAllCount) > 0)
+      .filter(stat => scoreSubjectFilter === "all" || resultSubjectType(stat, quizMap) === scoreSubjectFilter);
+    scoreLastResultTime = maxResultTime(resultRows);
+    scoreLastRefreshAt = new Date();
+    const rows = buildScoreRows(members, resultRows, quizMap, legacyAllStats);
+    const selectedQuiz = selectedScoreQuiz ? quizMap.get(selectedScoreQuiz) : null;
+    const selectedResultRows = selectedQuiz ? resultRows.filter(r => r.quizId === selectedQuiz.id) : resultRows;
+    const selectedLegacyAllStats = selectedQuiz ? legacyAllStats.filter(stat => stat.quizId === selectedQuiz.id) : legacyAllStats;
+    const subjectDetailRows = (scoreSubjectFilter === "skill" || scoreSubjectFilter === "academic") && selectedQuiz
+      ? buildScoreRows(members, selectedResultRows, quizMap, selectedLegacyAllStats)
+      : scoreSubjectFilter === "skill"
+        ? buildScoreRows(members, resultRows, quizMap, legacyAllStats)
+        : [];
+    const effectiveRows = ((scoreSubjectFilter === "skill" || scoreSubjectFilter === "academic") && selectedQuiz
+      ? subjectDetailRows
+      : scoreSubjectFilter === "skill"
+        ? subjectDetailRows
+        : selectedQuiz
+          ? rows.map(row => scoreRowForQuiz(row, selectedQuiz))
+          : rows)
+      .sort(selectedQuiz ? selectedScoreRowSort : scoreRowSort);
+    const statScores = effectiveRows.map(row => row.statScore).filter(v => Number.isFinite(v));
+    const stats = calcScoreStats(statScores);
+    const missingCount = effectiveRows.filter(row => !Number.isFinite(row.statScore)).length;
+    const quizOptions = quizzes.map(q => `<option value="${escapeAttr(q.id)}" ${q.id === selectedScoreQuiz ? 'selected' : ''}>${escapeHtml(scoreSubjectLabel(q))}｜${escapeHtml(scoreQuizTypeLabel(q))}｜${escapeHtml(q.name || "未命名題卷")}</option>`).join('');
+    const caption = selectedQuiz
+      ? `目前查看「${escapeHtml(scoreSubjectLabel(selectedQuiz))}｜${escapeHtml(selectedQuiz.name || "未命名題卷")}」，統計只包含有此份成績的學生。`
+      : scoreSubjectFilter === "skill"
+        ? "目前統計術科每位學生的題組練習與考全部成績。"
+        : `目前統計${escapeHtml(scoreSubjectFilterText())}每位學生練習總題數、考全部與小考(模考)成績。`;
+
+    if (!rows.length) {
+      el.innerHTML = `<div class="score-tools">
+        <div class="score-tool-note">找不到 ${escapeHtml(scoreClass)} 的可使用學生；請先確認學生名單或班級設定。</div>
+      </div>`;
+      return;
+    }
+
+    el.innerHTML = `
+      <div class="score-tools">
+        <div>
+          <div class="score-tool-title">${escapeHtml(scoreClass)} 成績總覽</div>
+          <div class="score-tool-note">${caption}</div>
+          <div class="score-tool-note">最後更新：${formatDateTime(scoreLastRefreshAt)}</div>
+        </div>
+        <div class="score-tool-actions">
+          <div class="score-subject-tabs" aria-label="成績類別">
+            <button class="filter-btn ${scoreSubjectFilter === "all" ? "on" : ""}" onclick="pickScoreSubjectFilter('all')">全部</button>
+            <button class="filter-btn ${scoreSubjectFilter === "academic" ? "on" : ""}" onclick="pickScoreSubjectFilter('academic')">學科</button>
+            <button class="filter-btn ${scoreSubjectFilter === "skill" ? "on" : ""}" onclick="pickScoreSubjectFilter('skill')">術科</button>
+          </div>
+          <select class="form-select score-quiz-select" onchange="pickScoreQuiz(this.value)">
+            <option value="">${escapeHtml(scoreSubjectFilterText())}題卷：看最近10題 / 小考 / 考全部</option>
+            ${quizOptions}
+          </select>
+          <button class="btn btn-sm btn-primary" onclick="refreshScoresNow()">重新整理</button>
+        </div>
+      </div>
+      <div class="score-update-notice" id="score-update-notice" style="display:none;">
+        <span>有新成績送出</span>
+        <button class="btn btn-sm btn-primary" onclick="refreshScoresNow()">更新成績冊</button>
+      </div>
+      <div class="score-stat-grid">
+        ${renderScoreStatBox("班級人數", rows.length, "位")}
+        ${renderScoreStatBox("有成績", statScores.length, "位")}
+        ${renderScoreStatBox("缺成績", missingCount, "位")}
+        ${renderScoreStatBox("班平均", stats.avg, "分")}
+        ${renderScoreStatBox("標準差", stats.sd, "")}
+        ${renderScoreStatBox("前標", stats.q3, "分")}
+        ${renderScoreStatBox("均標", stats.median, "分")}
+        ${renderScoreStatBox("後標", stats.q1, "分")}
+      </div>
+      <div class="score-scope-note">統計口徑：${escapeHtml(scoreSubjectFilterText())}${statScores.length} 位有成績學生納入計算，${missingCount} 位未納入。前標 / 均標 / 後標以第 75 / 50 / 25 百分位估算。</div>
+      ${selectedQuiz ? renderMissingScoreList(effectiveRows, selectedQuiz) : ""}
+      <table class="q-table score-table" style="width:100%">
+        ${scoreSubjectFilter === "skill"
+          ? renderSkillScoreTable(effectiveRows)
+          : scoreSubjectFilter === "academic"
+            ? renderAcademicScoreTable(effectiveRows)
+            : renderStandardScoreTable(effectiveRows, selectedQuiz)}
+      </table>`;
   } catch(e) { el.innerHTML = `<div style="color:var(--danger);text-align:center;padding:20px;">讀取失敗：${e.message}</div>`; }
+}
+
+function buildScoreRows(members, results, quizMap, legacyAllStats = []) {
+  const byUid = new Map();
+  members.forEach(member => byUid.set(member.id, {
+    uid: member.id,
+    name: member.name || member.email || "未命名",
+    email: member.email || "",
+    studentId: displayStudentId(member),
+    class: member.class || "",
+    role: member.role || "student",
+    occupation: member.occupation || "",
+    createdAt: member.createdAt || null,
+    results: [],
+    legacyAllStats: []
+  }));
+  results.forEach(result => {
+    const uid = result.uid || result.studentId;
+    if (!uid) return;
+    if (!byUid.has(uid)) {
+      byUid.set(uid, {
+        uid,
+        name: result.name || result.studentName || "未列名學生",
+        email: result.email || "",
+        studentId: result.studentNo || result.studentNumber || result.schoolNumber || "",
+        class: result.class || "",
+        role: result.role || "",
+        occupation: result.occupation || "",
+        createdAt: null,
+        results: [],
+        legacyAllStats: [],
+        resultOnly: true
+      });
+    }
+    byUid.get(uid).results.push(result);
+  });
+  legacyAllStats.forEach(stat => {
+    const uid = stat.uid || stat.studentId;
+    if (!uid) return;
+    if (!byUid.has(uid)) {
+      byUid.set(uid, {
+        uid,
+        name: stat.name || stat.studentName || "未列名學生",
+        email: stat.email || "",
+        studentId: stat.studentNo || stat.studentNumber || stat.schoolNumber || "",
+        class: stat.class || "",
+        role: stat.role || "",
+        occupation: stat.occupation || "",
+        createdAt: null,
+        results: [],
+        legacyAllStats: [],
+        resultOnly: true
+      });
+    }
+    byUid.get(uid).legacyAllStats.push(stat);
+  });
+  return [...byUid.values()].map(row => summarizeScoreRow(row, quizMap))
+    .sort(scoreRowSort);
+}
+
+function summarizeScoreRow(row, quizMap) {
+  const practice = [];
+  const small = [];
+  const mock = [];
+  row.results.forEach(r => {
+    const quiz = quizMap.get(r.quizId) || {};
+    const item = { ...r, quiz };
+    if (quiz.quizType === "small-test") small.push(item);
+    else if (r.mode === "all") mock.push(item);
+    else practice.push(item);
+  });
+  const practiceLatest = practice[0] || null;
+  const smallLatest = small[0] || null;
+  const legacyMock = newestLegacyAllStat(row.legacyAllStats);
+  const mockLatest = mock[0] || legacyAllResult(legacyMock);
+  const latestSubmittedAt = row.results.reduce((latest, result) =>
+    timeValue(result.createdAt) > timeValue(latest) ? result.createdAt : latest, legacyMock?.updatedAt || null);
+  const practiceTotalQuestions = practice.reduce((sum, r) => sum + (Number(r.total) || 0), 0);
+  const scoreItems = mock.length || !mockLatest?.aggregate ? [...practice, ...small, ...mock] : [...practice, ...small, mockLatest];
+  const scores = scoreItems.map(r => Number(r.score)).filter(Number.isFinite);
+  const statScore = mockLatest ? Number(mockLatest.score) : smallLatest ? Number(smallLatest.score) : practiceLatest ? Number(practiceLatest.score) : NaN;
+  return {
+    ...row,
+    practiceLatest,
+    smallLatest,
+    mockLatest,
+    practiceAvg: averageScore(practice),
+    smallAvg: averageScore(small),
+    mockAvg: mock.length ? averageScore(mock) : (mockLatest?.aggregate ? Number(mockLatest.score) : NaN),
+    practiceCount: practice.length,
+    practiceTotalQuestions,
+    smallCount: small.length,
+    mockCount: mock.length || mockLatest?.aggregateCount || 0,
+    avgScore: averageNumbers(scores),
+    statScore,
+    latestSubmittedAt,
+    status: scoreRowStatus(row, practiceLatest, smallLatest, mockLatest)
+  };
+}
+
+function scoreRowForQuiz(row, quiz) {
+  const matches = row.results
+    .filter(r => r.quizId === quiz.id)
+    .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+  const legacy = newestLegacyAllStat((row.legacyAllStats || []).filter(stat => stat.quizId === quiz.id));
+  const latest = matches[0] || legacyAllResult(legacy);
+  return {
+    ...row,
+    selectedResult: latest,
+    selectedCount: matches.length,
+    statScore: latest ? Number(latest.score) : NaN,
+    avgScore: matches.length ? averageScore(matches) : (latest?.aggregate ? Number(latest.score) : NaN),
+    latestSubmittedAt: latest?.createdAt || null,
+    status: latest ? "已完成" : "尚無此題卷成績"
+  };
+}
+
+function newestLegacyAllStat(stats) {
+  return (stats || [])
+    .filter(stat => Number(stat.examAllCount) > 0)
+    .sort((a, b) => timeValue(b.updatedAt) - timeValue(a.updatedAt))[0] || null;
+}
+
+function legacyAllResult(stat) {
+  if (!stat || !Number(stat.examAllCount)) return null;
+  return {
+    quizId: stat.quizId,
+    quizName: stat.quizName,
+    score: Math.round(Number(stat.examAllTotal || 0) / Number(stat.examAllCount)),
+    createdAt: stat.updatedAt || null,
+    aggregate: true,
+    aggregateCount: Number(stat.examAllCount)
+  };
+}
+
+function scoreRowSort(a, b) {
+  const timeDiff = timeValue(b.latestSubmittedAt) - timeValue(a.latestSubmittedAt);
+  if (timeDiff) return timeDiff;
+  return scoreIdentitySort(a, b);
+}
+
+function selectedScoreRowSort(a, b) {
+  const aDone = Number.isFinite(a.statScore);
+  const bDone = Number.isFinite(b.statScore);
+  if (aDone !== bDone) return aDone ? 1 : -1;
+  if (aDone && bDone) {
+    const scoreDiff = Number(b.statScore) - Number(a.statScore);
+    if (scoreDiff) return scoreDiff;
+  }
+  return scoreIdentitySort(a, b);
+}
+
+function scoreIdentitySort(a, b) {
+  return (a.class || '').localeCompare(b.class || '') ||
+    String(a.studentId || '').localeCompare(String(b.studentId || '')) ||
+    (a.name || '').localeCompare(b.name || '');
+}
+
+function renderStandardScoreTable(rows, selectedQuiz) {
+  return `<thead><tr>
+    <th>姓名</th>${scoreClass !== '社青' ? '<th>班級</th><th>學號</th>' : '<th>職業</th>'}
+    ${selectedQuiz ? '<th style="text-align:center;">本題卷成績</th>' : '<th style="text-align:center;">練習總題數</th><th style="text-align:center;">考全部</th><th style="text-align:center;">小考(模考)</th>'}
+    <th style="text-align:center;">平均</th><th>狀態</th><th>加入 / 更新</th>
+  </tr></thead>
+  <tbody>${rows.map(row => renderScoreRow(row, selectedQuiz)).join('')}</tbody>`;
+}
+
+function renderSkillScoreTable(rows) {
+  return `<thead><tr>
+    <th>姓名</th>${scoreClass !== '社青' ? '<th>班級</th><th>學號</th>' : '<th>職業</th>'}
+    <th style="text-align:center;">題組練習題數</th>
+    <th style="text-align:center;">題組最近分數</th>
+    <th style="text-align:center;">題組平均分數</th>
+    <th style="text-align:center;">考全部最近分數</th>
+    <th style="text-align:center;">考全部平均分數</th>
+    <th>最近作答</th>
+  </tr></thead>
+  <tbody>${rows.map(renderSkillScoreRow).join('')}</tbody>`;
+}
+
+function renderSkillScoreRow(row) {
+  const place = scoreClass !== '社青' ? (row.class || '----') : (row.occupation || '----');
+  const dateText = formatDate(row.latestSubmittedAt) || formatDate(row.createdAt) || '----';
+  return `<tr>
+    <td style="font-weight:500;">${escapeHtml(row.name)}</td>
+    <td><span class="score-chip">${escapeHtml(place)}</span></td>
+    ${scoreClass !== '社青' ? `<td style="font-size:12px;color:var(--text2);">${escapeHtml(row.studentId || "—")}</td>` : ""}
+    <td style="text-align:center;">${renderSkillQuestionTotal(row)}</td>
+    <td style="text-align:center;">${renderScoreValue(row.practiceLatest?.score)}</td>
+    <td style="text-align:center;">${renderScoreValue(row.practiceAvg)}</td>
+    <td style="text-align:center;">${renderScoreValue(row.mockLatest?.score)}</td>
+    <td style="text-align:center;">${renderScoreValue(row.mockAvg)}</td>
+    <td style="font-size:12px;color:var(--text3);">${dateText}</td>
+  </tr>`;
+}
+
+function renderAcademicScoreTable(rows) {
+  return `<thead><tr>
+    <th>姓名</th>
+    <th>班級</th>
+    <th style="text-align:center;">題組練習題數</th>
+    <th style="text-align:center;">題組最近分數</th>
+    <th style="text-align:center;">題組平均分數</th>
+    <th style="text-align:center;">全測最近分數</th>
+    <th style="text-align:center;">全測平均分數</th>
+    <th>最近作答</th>
+  </tr></thead>
+  <tbody>${rows.map(renderAcademicScoreRow).join('')}</tbody>`;
+}
+
+function renderAcademicScoreRow(row) {
+  const place = scoreClass !== '社青' ? (row.class || '----') : (row.occupation || '----');
+  const dateText = formatDate(row.latestSubmittedAt) || formatDate(row.createdAt) || '----';
+  return `<tr>
+    <td style="font-weight:500;">${escapeHtml(row.name)}</td>
+    <td><span class="score-chip">${escapeHtml(place)}</span></td>
+    <td style="text-align:center;">${renderSkillQuestionTotal(row)}</td>
+    <td style="text-align:center;">${renderScoreValue(row.practiceLatest?.score)}</td>
+    <td style="text-align:center;">${renderScoreValue(row.practiceAvg)}</td>
+    <td style="text-align:center;">${renderScoreValue(row.mockLatest?.score)}</td>
+    <td style="text-align:center;">${renderScoreValue(row.mockAvg)}</td>
+    <td style="font-size:12px;color:var(--text3);">${dateText}</td>
+  </tr>`;
+}
+
+function renderMissingScoreList(rows, quiz) {
+  const missingRows = rows.filter(row => !Number.isFinite(row.statScore));
+  const doneCount = rows.length - missingRows.length;
+  const missingText = buildMissingScoreText(missingRows, quiz);
+  return `<div class="score-tools" style="margin-top:10px;">
+    <div>
+      <div class="score-tool-title">未作答名單：${missingRows.length} 位</div>
+      <div class="score-tool-note">${escapeHtml(quiz.name || "未命名題卷")}・已作答 ${doneCount} 位 / 全班 ${rows.length} 位</div>
+      ${missingRows.length
+        ? `<div class="score-tool-note">${escapeHtml(missingRows.slice(0, 12).map(scoreStudentLabel).join("、"))}${missingRows.length > 12 ? ` 等 ${missingRows.length} 位` : ""}</div>`
+        : `<div class="score-tool-note">這份題卷目前沒有未作答學生。</div>`}
+    </div>
+    <div class="score-tool-actions">
+      <button class="btn btn-sm" ${missingRows.length ? "" : "disabled"} onclick="copyMissingScoreList(${jsArg(missingText)})">複製未作答名單</button>
+    </div>
+  </div>`;
+}
+
+function buildMissingScoreText(rows, quiz) {
+  const title = `${scoreClass}｜${quiz.name || "未命名題卷"}｜未作答名單（${rows.length}位）`;
+  if (!rows.length) return title + "\n目前沒有未作答學生。";
+  return [title, ...rows.map(row => {
+    const studentId = row.studentId && row.studentId !== "—" ? `${row.studentId} ` : "";
+    const contact = row.email ? `（${row.email}）` : "";
+    return `${studentId}${row.name}${contact}`;
+  })].join("\n");
+}
+
+function scoreStudentLabel(row) {
+  const studentId = row.studentId && row.studentId !== "—" ? `${row.studentId} ` : "";
+  return `${studentId}${row.name}`;
+}
+
+window.copyMissingScoreList = async (text) => {
+  await copyText(text);
+  alert("已複製未作答名單。");
+};
+
+function renderSkillQuestionTotal(row) {
+  const total = Number(row.practiceTotalQuestions) || 0;
+  if (!total) return scoreDash();
+  return `<span class="badge badge-blue">${total}題</span>`;
+}
+
+function renderScoreValue(score) {
+  const n = Number(score);
+  return Number.isFinite(n) ? scorePill(n) : scoreDash();
+}
+
+function renderScoreRow(row, selectedQuiz) {
+  const place = scoreClass !== '社青' ? (row.class || '----') : (row.occupation || '----');
+  const avgText = Number.isFinite(row.avgScore) ? scorePill(row.avgScore) : scoreDash();
+  const dateText = formatDate(row.selectedResult?.createdAt) || formatDate(row.latestSubmittedAt) || formatDate(row.createdAt) || '----';
+  const statusCls = row.status === "已完成" || row.status === "已有成績" ? "badge-lo" : row.status.includes("尚無") ? "badge-md" : "badge-gray";
+  if (selectedQuiz) {
+    return `<tr>
+      <td style="font-weight:500;">${escapeHtml(row.name)}</td>
+      <td><span class="score-chip">${escapeHtml(place)}</span></td>
+      ${scoreClass !== '社青' ? `<td style="font-size:12px;color:var(--text2);">${escapeHtml(row.studentId || "—")}</td>` : ""}
+      <td style="text-align:center;">${row.selectedResult ? scorePill(Number(row.selectedResult.score)) : scoreDash()}</td>
+      <td style="text-align:center;">${avgText}</td>
+      <td><span class="badge ${statusCls}">${escapeHtml(row.status)}</span></td>
+      <td style="font-size:12px;color:var(--text3);">${dateText}</td>
+    </tr>`;
+  }
+  return `<tr>
+    <td style="font-weight:500;">${escapeHtml(row.name)}</td>
+    <td><span class="score-chip">${escapeHtml(place)}</span></td>
+    ${scoreClass !== '社青' ? `<td style="font-size:12px;color:var(--text2);">${escapeHtml(row.studentId || "—")}</td>` : ""}
+    <td style="text-align:center;">${renderPracticeTotal(row)}</td>
+    <td style="text-align:center;">${renderLatestScore(row.mockLatest, row.mockAvg, row.mockCount, "尚無全測")}</td>
+    <td style="text-align:center;">${renderLatestScore(row.smallLatest, row.smallAvg, row.smallCount, "尚無小考")}</td>
+    <td style="text-align:center;">${avgText}</td>
+    <td><span class="badge ${statusCls}">${escapeHtml(row.status)}</span></td>
+    <td style="font-size:12px;color:var(--text3);">${dateText}</td>
+  </tr>`;
+}
+
+function renderPracticeTotal(row) {
+  const total = Number(row.practiceTotalQuestions) || 0;
+  if (!total) return scoreDash();
+  const avgText = Number.isFinite(row.practiceAvg) ? `，平均 ${row.practiceAvg} 分` : "";
+  const latestName = row.practiceLatest?.quizName || row.practiceLatest?.quiz?.name || "";
+  return `<div class="score-cell-main"><span class="badge badge-blue">${total}題</span><span class="score-cell-sub">${row.practiceCount || 0} 次練習${avgText}${latestName ? `，最近：${escapeHtml(latestName)}` : ""}</span></div>`;
+}
+
+function renderLatestScore(latest, avg, count, emptyText) {
+  if (!latest) return scoreDash();
+  const name = latest.quizName || latest.quiz?.name || "未命名題卷";
+  if (latest.aggregate) {
+    return `<div class="score-cell-main">${scorePill(Number(latest.score))}<span class="score-cell-sub">${escapeHtml(name)}，舊紀錄 ${latest.aggregateCount} 次平均</span></div>`;
+  }
+  const avgText = count > 1 && Number.isFinite(avg) ? `，平均 ${avg} 分` : "";
+  return `<div class="score-cell-main">${scorePill(Number(latest.score))}<span class="score-cell-sub">${escapeHtml(name)}${avgText}</span></div>`;
+}
+
+function scoreDash() {
+  return '<span style="color:var(--text3);font-family:var(--mono);">----</span>';
+}
+
+function scoreRowStatus(row, practiceLatest, smallLatest, mockLatest) {
+  if (practiceLatest && smallLatest && mockLatest) return "已完成";
+  if (practiceLatest || smallLatest || mockLatest) return "已有成績";
+  if (row.resultOnly) return "有成績但未在名單";
+  return "尚未作答";
+}
+
+function renderScoreStatBox(label, value, unit) {
+  const isEmpty = value === null || value === undefined || Number.isNaN(value);
+  const display = isEmpty ? "—" : value;
+  return `<div class="stat-box"><div class="stat-n">${display}${unit && !isEmpty ? `<span class="score-stat-unit">${unit}</span>` : ""}</div><div class="stat-l">${label}</div></div>`;
+}
+
+function calcScoreStats(scores) {
+  if (!scores.length) return { avg: null, sd: null, q1: null, median: null, q3: null };
+  const sorted = [...scores].sort((a, b) => a - b);
+  const avg = averageNumbers(sorted);
+  const variance = sorted.reduce((sum, score) => sum + Math.pow(score - avg, 2), 0) / sorted.length;
+  return {
+    avg,
+    sd: Math.round(Math.sqrt(variance) * 10) / 10,
+    q1: percentile(sorted, 0.25),
+    median: percentile(sorted, 0.5),
+    q3: percentile(sorted, 0.75)
+  };
+}
+
+function percentile(sorted, p) {
+  if (!sorted.length) return null;
+  const idx = (sorted.length - 1) * p;
+  const lo = Math.floor(idx);
+  const hi = Math.ceil(idx);
+  if (lo === hi) return sorted[lo];
+  return Math.round((sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo)) * 10) / 10;
+}
+
+function averageScore(list) {
+  return averageNumbers(list.map(r => Number(r.score)).filter(Number.isFinite));
+}
+
+function averageNumbers(list) {
+  if (!list.length) return NaN;
+  return Math.round(list.reduce((sum, n) => sum + n, 0) / list.length);
+}
+
+function scorePill(score) {
+  const cls = score >= 80 ? "badge-lo" : score >= 60 ? "badge-md" : "badge-hi";
+  return `<span class="badge ${cls}">${score}分</span>`;
+}
+
+function scoreQuizTypeLabel(quiz) {
+  if (quiz.quizType === "small-test") return "小考";
+  if (quiz.quizType === "mobile-card") return "手機版";
+  return "全測/練習";
+}
+
+function formatDate(value) {
+  const date = value?.toDate ? value.toDate() : value instanceof Date ? value : null;
+  return date ? date.toLocaleDateString('zh-TW') : "";
+}
+
+function formatDateTime(value) {
+  const date = value?.toDate ? value.toDate() : value instanceof Date ? value : null;
+  return date ? date.toLocaleString('zh-TW', { hour12: false }) : "尚未更新";
+}
+
+function sortTimeDesc(a, b) {
+  return timeValue(b) - timeValue(a);
+}
+
+function timeValue(value) {
+  if (!value) return 0;
+  if (typeof value.toMillis === "function") return value.toMillis();
+  if (typeof value.toDate === "function") return value.toDate().getTime();
+  if (value instanceof Date) return value.getTime();
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? 0 : d.getTime();
+}
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch]));
 }
 
 window.pickStatClass = (btn, cls) => {
@@ -960,33 +3595,149 @@ window.pickStatClass = (btn, cls) => {
   btn.classList.add("on"); statClass = cls; selectedStatQuiz = ''; renderStats();
 };
 
-window.pickStatQuiz = (btn, quizId) => {
-  document.querySelectorAll(".chapter-stat-btn").forEach(b => b.classList.remove("on"));
-  btn.classList.add("on"); selectedStatQuiz = quizId; renderStatsTable();
+window.pickStatSubjectFilter = (value) => {
+  statSubjectFilter = value;
+  selectedStatQuiz = '';
+  renderStats();
+};
+
+window.pickStatQuiz = (quizId) => {
+  selectedStatQuiz = quizId;
+  renderStatsTable();
 };
 
 async function renderStats() {
   document.getElementById("stat-tbody").innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text3);padding:20px;">載入中...</td></tr>';
   document.getElementById("stat4").innerHTML = '';
-  const snap = await getDocs(query(collection(db, "class_errors"), where("class", "==", statClass)));
-  if (snap.empty) {
+  if (isDevSession) {
     document.getElementById("stat-chapter-bar").style.display = "none";
-    document.getElementById("stat-tbody").innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text3);padding:20px;">該班尚無「考全部」記錄</td></tr>';
+    document.getElementById("stat-tbody").innerHTML = `<tr><td colspan="5">${devPermissionHtml("錯題統計")}</td></tr>`;
     return;
   }
-  window._statDocs = snap.docs;
+  const [errSnap, quizSnap, statResultSnap] = await Promise.all([
+    getDocs(query(collection(db, "class_errors"), where("class", "==", statClass))),
+    getDocs(query(collection(db, "quizzes"), where("status", "==", "published"))),
+    statClass === "社青"
+      ? getDocs(query(collection(db, "results"), where("role", "==", "public")))
+      : getDocs(query(collection(db, "results"), where("class", "==", statClass)))
+  ]);
+  const allQuizzes = quizSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+  const quizzes = allQuizzes
+    .filter(q => statClass === "社青" || q.cls === statClass || q.cls === "全部班級")
+    .filter(q => statSubjectFilter === "all" || quizSubjectType(q) === statSubjectFilter)
+    .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+  const quizMap = new Map(quizzes.map(q => [q.id, q]));
+  const aggregateDocs = errSnap.docs
+    .filter(d => !isResultBackedStatDoc(d))
+    .filter(d => statSubjectFilter === "all" || statDocSubjectType(d, quizMap) === statSubjectFilter);
+  const resultDocs = buildResultErrorDocs(statResultSnap.docs, quizMap, statClass, ["small-test", "group-practice"])
+    .filter(d => statSubjectFilter === "all" || statDocSubjectType(d, quizMap) === statSubjectFilter);
+  const statDocs = statClass === "社青"
+    ? buildResultErrorDocs(statResultSnap.docs, quizMap, "社青", ["all", "small-test", "group-practice"])
+    : [...aggregateDocs, ...resultDocs];
+  const statDocQuizId = d => d.data().quizId || d.id;
+  window._statDocs = statDocs;
+  window._statQuizzes = quizzes;
+  if (selectedStatQuiz && !quizzes.some(q => q.id === selectedStatQuiz) && !statDocs.some(d => statDocQuizId(d) === selectedStatQuiz)) selectedStatQuiz = '';
   const bar = document.getElementById("stat-chapter-bar");
   bar.style.display = "flex";
-  const btns = [{ id: '', name: '全部' }, ...snap.docs.map(d => ({ id: d.id, name: d.data().quizName || d.id }))];
-  bar.innerHTML = `<span class="filter-label">章節：</span>` + btns.map(b =>
-    `<button class="filter-btn chapter-stat-btn ${b.id === selectedStatQuiz ? 'on' : ''}" onclick="pickStatQuiz(this,'${b.id}')">${b.name}</button>`
-  ).join('');
+  const select = document.getElementById("stat-quiz-select");
+  bar.querySelector("#stat-subject-tabs")?.remove();
+  bar.insertAdjacentHTML("afterbegin", `
+    <div class="score-subject-tabs" id="stat-subject-tabs" aria-label="錯題分類">
+      <button class="filter-btn ${statSubjectFilter === "all" ? "on" : ""}" onclick="pickStatSubjectFilter('all')">全部</button>
+      <button class="filter-btn ${statSubjectFilter === "academic" ? "on" : ""}" onclick="pickStatSubjectFilter('academic')">學科</button>
+      <button class="filter-btn ${statSubjectFilter === "skill" ? "on" : ""}" onclick="pickStatSubjectFilter('skill')">術科</button>
+    </div>
+  `);
+  const errorOnlyOptions = statDocs
+    .filter(d => !quizzes.some(q => q.id === statDocQuizId(d)))
+    .map(d => ({ id: statDocQuizId(d), name: d.data().quizName || statDocQuizId(d), suffix: "舊統計" }));
+  const options = [
+    { id: '', name: `${scoreSubjectFilterTextForStats()}題卷`, suffix: '' },
+    ...quizzes.map(q => ({ id: q.id, name: `${scoreSubjectLabel(q)}｜${q.name || "未命名題卷"}`, suffix: q.quizType === "small-test" ? "小考" : quizSubjectType(q) === "skill" ? "術科" : "練習卷" })),
+    ...errorOnlyOptions
+  ];
+  select.innerHTML = options.map(o => `<option value="${escapeAttr(o.id)}" ${o.id === selectedStatQuiz ? 'selected' : ''}>${escapeHtml(o.name)}${o.suffix ? `（${o.suffix}）` : ""}</option>`).join('');
   renderStatsTable();
+}
+
+function buildResultErrorDocs(resultDocs, quizMap, className, modes = ["all", "small-test", "group-practice"]) {
+  const grouped = new Map();
+  resultDocs.forEach(docSnap => {
+    const result = docSnap.data();
+    if (!modes.includes(result.mode)) return;
+    if (!Array.isArray(result.questionResults) || !result.questionResults.length) return;
+    const quizId = result.quizId || "";
+    if (!quizId) return;
+    const quiz = quizMap.get(quizId) || {};
+    if (!grouped.has(quizId)) {
+      grouped.set(quizId, {
+        class: className,
+        quizId,
+        quizName: result.quizName || quiz.name || "未命名題卷",
+        quizType: result.mode === "small-test" ? "small-test" : (quiz.quizType || "practice"),
+        subjectType: result.subjectType || quiz.subjectType || inferSubjectType({ ...quiz, name: result.quizName }),
+        mode: result.mode,
+        statLabel: result.mode === "small-test" ? "小考" : result.mode === "group-practice" ? "術科題組練習" : "考全部",
+        totalExams: 0,
+        questionErrors: {}
+      });
+    }
+    const data = grouped.get(quizId);
+    data.totalExams += 1;
+    result.questionResults.forEach(item => {
+      const num = item.num || "?";
+      const qKey = "q" + num;
+      if (!data.questionErrors[qKey]) data.questionErrors[qKey] = {
+        num,
+        text: item.text || "",
+        wrong: 0,
+        total: 0
+      };
+      data.questionErrors[qKey].total += 1;
+      if (item.correct !== true) data.questionErrors[qKey].wrong += 1;
+    });
+  });
+  return [...grouped.entries()].map(([quizId, data]) => ({
+    id: "public_" + quizId,
+    data: () => data
+  }));
+}
+
+function isResultBackedStatDoc(docSnap) {
+  const data = docSnap.data();
+  return data.mode === "small-test" || data.mode === "group-practice" || data.statLabel === "小考" || data.statLabel === "術科題組練習";
+}
+
+function statDocSubjectType(docSnap, quizMap) {
+  const data = docSnap.data();
+  const quiz = quizMap.get(data.quizId || docSnap.id);
+  if (quiz) return quizSubjectType(quiz);
+  return inferSubjectType({ subjectType: data.subjectType, quizType: data.quizType, name: data.quizName, statLabel: data.statLabel });
+}
+
+function scoreSubjectFilterTextForStats() {
+  if (statSubjectFilter === "skill") return "術科";
+  if (statSubjectFilter === "academic") return "學科";
+  return "全部";
 }
 
 function renderStatsTable() {
   const docs = window._statDocs || [];
-  const filteredDocs = selectedStatQuiz ? docs.filter(d => d.id === selectedStatQuiz) : docs;
+  const quizzes = window._statQuizzes || [];
+  const statDocQuizId = d => d.data().quizId || d.id;
+  const filteredDocs = selectedStatQuiz ? docs.filter(d => statDocQuizId(d) === selectedStatQuiz) : docs;
+  const selectedQuiz = selectedStatQuiz ? quizzes.find(q => q.id === selectedStatQuiz) : null;
+  const isSmallTestStat = selectedQuiz?.quizType === "small-test" || filteredDocs.some(d => {
+    const data = d.data();
+    return data.mode === "small-test" || data.quizType === "small-test" || data.statLabel === "小考";
+  });
+  const isGroupPracticeStat = filteredDocs.some(d => {
+    const data = d.data();
+    return data.mode === "group-practice" || data.statLabel === "術科題組練習";
+  });
+  const countLabel = selectedStatQuiz ? (isSmallTestStat ? "小考作答次數" : isGroupPracticeStat ? "題組練習次數" : "考全部次數") : "統計作答次數";
   let totalExams = 0;
   const allErrors = {};
   filteredDocs.forEach(d => {
@@ -998,12 +3749,27 @@ function renderStatsTable() {
     });
   });
   const entries = Object.values(allErrors);
-  if (!entries.length) { document.getElementById("stat4").innerHTML = ''; document.getElementById("stat-tbody").innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text3);padding:20px;">尚無錯題資料</td></tr>'; return; }
+  if (!entries.length) {
+    document.getElementById("stat4").innerHTML = `
+      <div class="stat-box"><div class="stat-n">0</div><div class="stat-l">${countLabel}</div></div>
+      <div class="stat-box"><div class="stat-n">—</div><div class="stat-l">平均答對率%</div></div>
+      <div class="stat-box"><div class="stat-n">${selectedQuiz ? (selectedQuiz.questions?.length || 0) : (quizzes.length || 0)}</div><div class="stat-l">${selectedQuiz ? "題卷題數" : "已發布題卷"}</div></div>
+      <div class="stat-box"><div class="stat-n">—</div><div class="stat-l">最難題</div></div>`;
+    const message = selectedQuiz
+      ? isSmallTestStat
+        ? `「${escapeHtml(selectedQuiz.name || "未命名題卷")}」尚無小考作答紀錄。學生完成小考後，這裡會出現錯題統計。`
+        : quizSubjectType(selectedQuiz) === "skill"
+          ? `「${escapeHtml(selectedQuiz.name || "未命名題卷")}」尚無術科填充錯題紀錄。學生完成術科題組練習或全測後，這裡會出現錯題統計。`
+          : `「${escapeHtml(selectedQuiz.name || "未命名題卷")}」尚無考全部紀錄。學生完成「考全部」後，這裡會出現錯題統計。`
+      : `目前尚無${escapeHtml(scoreSubjectFilterTextForStats())}錯題資料。可先從上方題卷下拉查看已發布題卷是否已有紀錄。`;
+    document.getElementById("stat-tbody").innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--text3);padding:20px;">${message}</td></tr>`;
+    return;
+  }
   entries.sort((a, b) => a.num - b.num);
   const avgCorrect = (entries.reduce((s, e) => s + (e.total - e.wrong) / e.total, 0) / entries.length * 100).toFixed(1);
   const hardest = entries.reduce((m, e) => (e.wrong/e.total > (m.wrong||0)/(m.total||1) ? e : m), entries[0]);
   document.getElementById("stat4").innerHTML = `
-    <div class="stat-box"><div class="stat-n">${totalExams}</div><div class="stat-l">考全部次數</div></div>
+    <div class="stat-box"><div class="stat-n">${totalExams}</div><div class="stat-l">${countLabel}</div></div>
     <div class="stat-box"><div class="stat-n" style="color:var(--accent)">${avgCorrect}</div><div class="stat-l">平均答對率%</div></div>
     <div class="stat-box"><div class="stat-n" style="color:var(--warn)">${entries.length}</div><div class="stat-l">統計題數</div></div>
     <div class="stat-box"><div class="stat-n" style="color:var(--danger)">Q${hardest?.num || '—'}</div><div class="stat-l">最難題</div></div>`;

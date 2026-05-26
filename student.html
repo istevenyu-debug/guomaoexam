@@ -18,6 +18,7 @@
       <div class="avatar" id="stu-avatar">學</div>
       <span id="stu-name"></span>
       <span style="font-size:12px;color:var(--text3);margin-left:2px;" id="stu-class"></span>
+      <button class="btn btn-sm" onclick="changePassword()" style="margin-left:8px;">變更密碼</button>
       <button class="btn btn-sm" onclick="doLogout()" style="margin-left:8px;">登出</button>
     </div>
   </div>
@@ -37,6 +38,12 @@
       <div class="view on" id="sv-list">
         <div class="card">
           <div class="card-head"><div class="card-title">可練習的題卷</div></div>
+          <div class="filter-bar" id="s-subject-filter" style="margin-bottom:12px;">
+            <span class="filter-label">分類：</span>
+            <button class="filter-btn on" id="s-subject-all" onclick="pickSubjectFilter('all')">全部</button>
+            <button class="filter-btn" id="s-subject-academic" onclick="pickSubjectFilter('academic')">學科</button>
+            <button class="filter-btn" id="s-subject-skill" onclick="pickSubjectFilter('skill')">術科</button>
+          </div>
           <div id="s-quiz-list"><div style="font-size:13px;color:var(--text3);text-align:center;padding:24px;">載入中...</div></div>
         </div>
       </div>
@@ -71,6 +78,7 @@
         <div class="score-banner" id="score-banner" style="display:block;">
           <div class="score-big" id="score-big">—</div>
           <div class="score-sub-text" id="score-sub"></div>
+          <div class="score-encourage" id="score-encourage"></div>
           <div class="score-row">
             <div class="score-item"><div class="score-item-n" id="sc-correct" style="color:var(--accent)">0</div><div class="score-item-l">答對</div></div>
             <div class="score-item"><div class="score-item-n" id="sc-wrong" style="color:var(--danger)">0</div><div class="score-item-l">答錯</div></div>
@@ -92,6 +100,7 @@
     <div class="panel" id="sp-record">
       <div class="card">
         <div class="card-head"><div class="card-title">我的成績統計</div></div>
+        <div id="progress-dashboard"></div>
         <div id="my-stat-summary"></div>
       </div>
       <div class="card">
@@ -105,7 +114,7 @@
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getAuth, onAuthStateChanged, signOut, updatePassword, reauthenticateWithCredential, EmailAuthProvider } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, collection, addDoc, getDocs,
   query, where, orderBy, serverTimestamp, limit }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
@@ -115,6 +124,44 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 const OPTS = ['A','B','C','D'];
+const SCORE_MESSAGES = {
+  low: [
+    "先別急，錯題就是下一次加分的入口。",
+    "這次先把弱點找出來了，下一輪會更準。",
+    "分數只是目前位置，不是終點。",
+    "先看錯題解析，下一次會明顯進步。",
+    "今天先把基礎補穩，分數會跟上來。"
+  ],
+  developing: [
+    "已經有抓到一些重點了，再補幾個觀念就會過線。",
+    "差一點就進入穩定區，錯題值得好好看。",
+    "這分數代表有基礎，現在要補的是細節。",
+    "再練一輪，很多題會變成送分題。",
+    "你已經在路上了，下一次很有機會跨過及格線。"
+  ],
+  pass: [
+    "及格了，很好，接下來把錯題變成穩拿分。",
+    "基本盤已經站住，現在可以開始拚高分。",
+    "這次表現穩，錯的幾題就是下一次的突破點。",
+    "觀念已有一定掌握，繼續把細節磨準。",
+    "不錯，這個分數可以再往 80 推進。"
+  ],
+  high: [
+    "很漂亮，差的只是少數細節。",
+    "已經很穩了，錯題修掉就接近滿分。",
+    "表現很好，保持這個節奏。",
+    "高分區了，接下來拼的是細心。",
+    "這次很有水準，下一次挑戰滿分。"
+  ],
+  perfect: [
+    "滿分，太漂亮了！",
+    "完美作答，這份你掌握得很好。",
+    "100 分，今天這份穩穩拿下。",
+    "全對，細節也顧到了。",
+    "滿分達成，可以很有自信地進下一份。"
+  ]
+};
+const isLocalDev = ["localhost", "127.0.0.1"].includes(location.hostname);
 let currentUser = null;
 let userData = null;
 let publishedQuizzes = [];
@@ -125,12 +172,16 @@ let answers = {};
 let submitted = false;
 let wrongQs = [];
 let lastPractice10Indices = [];
+let lastFillGroupKey = "";
 let isSmallTestMode = false;
+let questionAssetCache = {};
+let subjectFilter = "all";
+const WRONG_BOOK_CORRECT_STREAK = 2;
 
 onAuthStateChanged(auth, async (user) => {
   // 開發者模式
   const devData = sessionStorage.getItem('devMode');
-  if (devData && new URLSearchParams(location.search).get('dev')) {
+  if (isLocalDev && devData && new URLSearchParams(location.search).get('dev')) {
     userData = JSON.parse(devData);
     currentUser = { uid: 'dev-user', email: userData.email };
     document.getElementById("stu-avatar").textContent = (userData.name || "學")[0];
@@ -139,6 +190,7 @@ onAuthStateChanged(auth, async (user) => {
     await loadQuizzes();
     return;
   }
+  if (!isLocalDev && devData) sessionStorage.removeItem('devMode');
   if (!user) { window.location.href = "index.html"; return; }
   if (user.email === TEACHER_EMAIL) { window.location.href = "teacher.html"; return; }
   currentUser = user;
@@ -153,6 +205,89 @@ onAuthStateChanged(auth, async (user) => {
 });
 
 window.doLogout = async () => { await signOut(auth); window.location.href = "index.html"; };
+
+window.changePassword = async () => {
+  const user = auth.currentUser;
+  if (!user?.email) { alert("請先登入後再變更密碼。"); return; }
+  await requestPasswordChange(user);
+};
+
+function requestPasswordChange(user) {
+  return new Promise(resolve => {
+    const wrap = document.createElement("div");
+    wrap.className = "account-dialog-backdrop";
+    wrap.innerHTML = `
+      <div class="account-dialog">
+        <div class="account-dialog-title">設定自己的登入密碼</div>
+        <div class="account-dialog-sub">歡迎進入平台。請先把啟用碼換成自己記得住的密碼，完成後就可以開始練習。</div>
+        <div class="login-message" id="acct-error"></div>
+        <div class="form-row">
+          <label class="form-label">目前啟用碼 / 目前密碼</label>
+          <div class="account-password-field"><input class="form-input" id="acct-current-pass" type="password" autocomplete="current-password"><button class="account-password-toggle" type="button" data-target="acct-current-pass" aria-label="顯示目前密碼" title="顯示密碼">&#128065;</button></div>
+        </div>
+        <div class="form-row">
+          <label class="form-label">設定新密碼</label>
+          <div class="account-password-field"><input class="form-input" id="acct-new-pass" type="password" autocomplete="new-password"><button class="account-password-toggle" type="button" data-target="acct-new-pass" aria-label="顯示新密碼" title="顯示密碼">&#128065;</button></div>
+        </div>
+        <div class="form-row">
+          <label class="form-label">再輸入一次新密碼</label>
+          <div class="account-password-field"><input class="form-input" id="acct-confirm-pass" type="password" autocomplete="new-password"><button class="account-password-toggle" type="button" data-target="acct-confirm-pass" aria-label="顯示確認密碼" title="顯示密碼">&#128065;</button></div>
+        </div>
+        <div class="account-dialog-actions">
+          <button class="btn" id="acct-cancel">我再確認一下</button>
+          <button class="btn btn-primary" id="acct-save">完成設定</button>
+        </div>
+      </div>`;
+    document.body.appendChild(wrap);
+    const errorEl = wrap.querySelector("#acct-error");
+    const showError = msg => {
+      errorEl.textContent = msg;
+      errorEl.className = "login-message error";
+    };
+    const close = value => { wrap.remove(); resolve(value); };
+    wrap.querySelectorAll(".account-password-toggle").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const input = wrap.querySelector("#" + btn.dataset.target);
+        const willShow = input.type === "password";
+        input.type = willShow ? "text" : "password";
+        btn.setAttribute("aria-label", willShow ? "隱藏密碼" : "顯示密碼");
+        btn.setAttribute("title", willShow ? "隱藏密碼" : "顯示密碼");
+      });
+    });
+    wrap.querySelector("#acct-cancel").addEventListener("click", () => close(null));
+    wrap.querySelector("#acct-save").addEventListener("click", async () => {
+      const currentPassword = wrap.querySelector("#acct-current-pass").value;
+      const newPassword = wrap.querySelector("#acct-new-pass").value;
+      const confirmPassword = wrap.querySelector("#acct-confirm-pass").value;
+      if (!currentPassword || !newPassword || !confirmPassword) { showError("請把三個欄位都填好。剛剛輸入的內容會保留，可以按眼睛慢慢確認。"); return; }
+      if (newPassword.length < 6) { showError("新密碼請至少 6 個字元。換成自己記得住的密碼後，下次登入會更順手。"); return; }
+      if (newPassword !== confirmPassword) { showError("兩次新密碼還不一樣，請再確認一次；剛剛輸入的內容會保留。"); return; }
+      try {
+        wrap.querySelector("#acct-save").disabled = true;
+        const credential = EmailAuthProvider.credential(user.email, currentPassword);
+        await reauthenticateWithCredential(user, credential);
+        await updatePassword(user, newPassword);
+        alert("密碼已設定完成，下次請使用新密碼登入。");
+        close(true);
+      } catch(e) {
+        showError("目前還沒有完成設定：" + friendlyAuthError(e) + " 剛剛輸入的內容會保留，可以按眼睛確認啟用碼或目前密碼。");
+      } finally {
+        const saveBtn = wrap.querySelector("#acct-save");
+        if (saveBtn) saveBtn.disabled = false;
+      }
+    });
+    wrap.querySelector("#acct-current-pass").focus();
+  });
+}
+
+function friendlyAuthError(e) {
+  if (e.code === "auth/invalid-credential" || e.code === "auth/wrong-password") return "目前密碼還沒通過。";
+  if (e.code === "auth/user-not-found" || e.code === "auth/invalid-email") return "Email 格式可能需要再確認。";
+  if (e.code === "auth/weak-password") return "新密碼請至少 6 個字元。";
+  if (e.code === "auth/too-many-requests") return "剛剛嘗試次數比較多，請稍等一下再試。";
+  return "請再確認一次。";
+}
+
 
 async function resolveUserProfile(user) {
   const direct = await getDoc(doc(db, "users", user.uid));
@@ -196,107 +331,666 @@ async function loadQuizzes() {
     q = query(collection(db, "quizzes"), where("status", "==", "published"));
   }
   const snap = await getDocs(q);
-  publishedQuizzes = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  publishedQuizzes = snap.docs.map(d => normalizeQuiz({ id: d.id, ...d.data() }));
   renderSQuizList();
+}
+
+function normalizeQuiz(quiz) {
+  const questions = Array.isArray(quiz.questions) ? dedupeQuestions(quiz.questions) : [];
+  const normalized = { ...quiz, questions, questionCount: questions.length };
+  return { ...normalized, subjectType: normalized.subjectType || quizSubjectType(normalized) };
+}
+
+function dedupeQuestions(questions) {
+  const seen = new Set();
+  return (questions || []).filter(q => {
+    const key = questionDedupeKey(q);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function questionDedupeKey(q) {
+  const groupKey = q?.questionGroup?.id || q?.questionGroup?.title || "";
+  const optionKey = (q?.options || []).map(normalizeDedupeText).join("|");
+  return [
+    q?.type || "choice",
+    groupKey,
+    q?.originalNum ?? q?.num ?? "",
+    normalizeDedupeText(q?.text),
+    optionKey,
+    q?.answer ?? q?.answerText ?? ""
+  ].join("::");
+}
+
+function normalizeDedupeText(value) {
+  return String(value ?? "").replace(/\s+/g, " ").trim();
 }
 
 function renderSQuizList() {
   const el = document.getElementById("s-quiz-list");
-  if (!publishedQuizzes.length) { el.innerHTML = '<div style="font-size:13px;color:var(--text3);text-align:center;padding:24px;">老師尚未發布任何題卷<br><span style="font-size:12px;">請稍後再來</span></div>'; return; }
-  el.innerHTML = publishedQuizzes.map(q => `
+  updateSubjectFilterButtons();
+  const visibleQuizzes = publishedQuizzes.filter(q => subjectFilter === "all" || quizSubjectType(q) === subjectFilter);
+  if (!visibleQuizzes.length) {
+    const emptyText = subjectFilter === "skill" ? "目前沒有術科題卷" : subjectFilter === "academic" ? "目前沒有學科題卷" : "目前沒有可作答題卷";
+    el.innerHTML = `<div style="font-size:13px;color:var(--text3);text-align:center;padding:24px;">${emptyText}<br><span style="font-size:12px;">請稍後再來</span></div>`;
+    return;
+  }
+  el.innerHTML = visibleQuizzes.map(q => {
+    const subjectText = quizSubjectType(q) === "skill" ? "術科" : "學科";
+    const mobileMark = isMobileCardQuiz(q) && !String(q.name || "").includes("手機版") ? '・<span style="color:var(--blue);font-weight:700;">手機版</span>' : '';
+    const fillMark = hasFillQuestions(q.questions) && !isMobileCardQuiz(q) ? '・<span style="color:var(--danger);font-weight:700;">限桌機</span>' : '';
+    const typeText = q.quizType === "small-test" ? `・小考 ${q.durationMin || 0} 分鐘` : mobileMark;
+    return `
     <div class="quiz-item" onclick="pickQuiz('${q.id}')">
       <div class="quiz-icon">📋</div>
       <div style="flex:1"><div style="font-size:14px;font-weight:500;">${q.name}</div>
-      <div style="font-size:12px;color:var(--text3);margin-top:2px;">${q.cls}・${q.questions.length} 題${q.quizType === "small-test" ? `・🧪 ${q.durationMin || 0} 分鐘` : ''}</div></div>
+      <div style="font-size:12px;color:var(--text3);margin-top:2px;">${subjectText}・${q.cls}・${q.questions.length} 題${typeText}${fillMark}</div></div>
       <div style="color:var(--text3);font-size:20px;">›</div>
-    </div>`).join('');
+    </div>`;
+  }).join('');
 }
 
+function quizSubjectType(q) {
+  if (q?.subjectType === "skill" || q?.subjectType === "academic") return q.subjectType;
+  return (isSkillSubjectName(q) || isMobileCardQuiz(q) || hasFillQuestions(q.questions)) ? "skill" : "academic";
+}
+
+function isSkillSubjectName(item) {
+  const text = [
+    item?.name,
+    item?.bankName,
+    item?.chapter,
+    item?.fileName
+  ].filter(Boolean).join(" ");
+  return /^\s*術/.test(text) || /術群選|術群充|術科選擇題|術科選選題|題組選擇題|欄位來源版|BE匯票|匯票.*題組|S\/?O欄位|SO欄位/i.test(text);
+}
+
+function updateSubjectFilterButtons() {
+  ["all", "academic", "skill"].forEach(value => {
+    const btn = document.getElementById(`s-subject-${value}`);
+    if (btn) btn.classList.toggle("on", subjectFilter === value);
+  });
+}
+
+window.pickSubjectFilter = (value) => {
+  subjectFilter = value;
+  renderSQuizList();
+};
+
 window.pickQuiz = async (id) => {
-  curQuiz = publishedQuizzes.find(q => q.id === id);
-  if (!curQuiz) return;
-  if (curQuiz.quizType === "small-test") {
-    const attemptSnap = await getDocs(query(
-      collection(db, "results"),
-      where("quizId", "==", curQuiz.id),
-      where("uid", "==", currentUser.uid),
-      where("mode", "==", "small-test")
-    ));
-    if (!attemptSnap.empty) {
-      alert("此份小考你已作答過，同一位學生只能作答一次。");
+  try {
+    curQuiz = publishedQuizzes.find(q => q.id === id);
+    if (!curQuiz) return;
+    await hydrateQuizSharedImage(curQuiz);
+    await hydrateQuizGroupImages(curQuiz);
+    if (hasFillQuestions(curQuiz.questions) && !isDesktopForFill() && !isMobileCardQuiz(curQuiz)) {
+      alert("這份題卷含填充題，限桌機作答。請改用桌機或筆電登入後再開始。");
       return;
     }
-    isSmallTestMode = true;
-    document.getElementById("mc-10").style.display = "none";
-    document.getElementById("mc-all").style.display = "none";
-    await window.startPractice(null, "small-test");
-    return;
-  }
+    if (curQuiz.quizType === "small-test") {
+      const attemptSnap = await getDocs(query(
+        collection(db, "results"),
+        where("quizId", "==", curQuiz.id),
+        where("uid", "==", currentUser.uid),
+        where("mode", "==", "small-test")
+      ));
+      if (!attemptSnap.empty) {
+        alert("此份小考你已作答過，同一位學生只能作答一次。");
+        return;
+      }
+      isSmallTestMode = true;
+      document.getElementById("mc-10").style.display = "none";
+      document.getElementById("mc-all").style.display = "none";
+      await window.startPractice(null, "small-test");
+      return;
+    }
   isSmallTestMode = false;
   document.getElementById("mc-10").style.display = "block";
   document.getElementById("mc-all").style.display = "block";
+  configureModeCardsForQuiz(curQuiz);
   document.getElementById("mode-title").textContent = curQuiz.name;
-  document.getElementById("mode-meta").textContent = curQuiz.cls + "・" + curQuiz.questions.length + " 題";
-  selMode = 10;
+    const mobileMeta = isMobileCardQuiz(curQuiz) && !String(curQuiz.name || "").includes("手機版") ? "・手機版" : "";
+    document.getElementById("mode-meta").textContent = curQuiz.cls + "・" + curQuiz.questions.length + " 題" + mobileMeta;
+  selMode = isGroupPracticeQuiz(curQuiz) ? "group-practice" : 10;
   document.getElementById("mc-10").classList.add("on");
   document.getElementById("mc-all").classList.remove("on");
   sShowV("sv-mode");
+  } catch (e) {
+    console.error("題卷開啟失敗", e);
+    alert("題卷開啟失敗：" + (e.message || e));
+  }
 };
 
 window.pickMode = (m) => {
-  selMode = m;
-  document.getElementById("mc-10").classList.toggle("on", m === 10);
-  document.getElementById("mc-all").classList.toggle("on", m === "all");
+  selMode = isGroupPracticeQuiz(curQuiz) && m === 10 ? "group-practice" : m;
+  document.getElementById("mc-10").classList.toggle("on", m === 10 || selMode === "group-practice");
+  document.getElementById("mc-all").classList.toggle("on", selMode === "all");
 };
+
+function configureModeCardsForQuiz(quiz) {
+  const ten = document.getElementById("mc-10");
+  const all = document.getElementById("mc-all");
+  if (isGroupPracticeQuiz(quiz)) {
+    ten.innerHTML = `<div class="mode-num">組</div><div class="mode-lbl">題組練習</div><div class="mode-desc">一次練一個完整題組</div>`;
+    all.innerHTML = `<div class="mode-num">全</div><div class="mode-lbl">考全部</div><div class="mode-desc">依題組順序完整練習</div>`;
+  } else {
+    ten.innerHTML = `<div class="mode-num">10</div><div class="mode-lbl">10題練習</div><div class="mode-desc">亂數出題，不重複上次</div>`;
+    all.innerHTML = `<div class="mode-num">全</div><div class="mode-lbl">考全部</div><div class="mode-desc">亂數排列全部題目</div>`;
+  }
+}
 
 window.startPractice = (pool, forceMode) => {
-  if (!curQuiz) return;
-  const src = pool || curQuiz.questions;
-  const mode = forceMode || selMode;
-  if (mode === "all") {
-    practiceQs = [...src].sort(() => Math.random() - .5);
-  } else if (mode === "small-test") {
-    practiceQs = [...src].sort(() => Math.random() - .5).map(q => {
-      const optPairs = (q.options || []).map((opt, idx) => ({ opt, idx })).sort(() => Math.random() - .5);
-      const newAnswer = optPairs.findIndex(p => p.idx === q.answer);
-      return { ...q, options: optPairs.map(p => p.opt), answer: newAnswer };
-    });
-  } else {
-    const allIdx = src.map((_, i) => i);
-    let available = allIdx.filter(i => !lastPractice10Indices.includes(i));
-    if (available.length < 10) { lastPractice10Indices = []; available = [...allIdx]; }
-    const picked = available.sort(() => Math.random() - .5).slice(0, 10);
-    lastPractice10Indices = picked;
-    practiceQs = picked.map(i => src[i]);
+  try {
+    if (!curQuiz) return;
+    const src = pool || curQuiz.questions;
+    if (hasFillQuestions(src) && !isDesktopForFill() && !isMobileCardQuiz(curQuiz)) {
+      alert("填充題限桌機作答。請改用桌機或筆電登入後再開始。");
+      return;
+    }
+    const mode = forceMode || selMode;
+    if (mode === "fill-wrong" || mode === "wrong-review") {
+      practiceQs = orderQuestionsForPractice(src, { limit: null, keepGroupTogether: true });
+    } else if (mode === "group-practice") {
+      practiceQs = pickOneQuestionGroup(src);
+      if (!practiceQs.length) practiceQs = orderQuestionsForPractice(src, { limit: null, keepGroupTogether: true });
+    } else if (mode === "all") {
+      practiceQs = orderQuestionsForPractice(src, { limit: null, keepGroupTogether: hasGroupedQuestions(src) });
+    } else if (mode === "small-test") {
+      practiceQs = orderQuestionsForPractice(src, { limit: null, keepGroupTogether: hasGroupedQuestions(src) }).map(q => {
+        if (q.type === "fill") return q;
+        const optPairs = (q.options || []).map((opt, idx) => ({ opt, idx })).sort(() => Math.random() - .5);
+        const newAnswer = optPairs.findIndex(p => p.idx === q.answer);
+        return { ...q, options: optPairs.map(p => p.opt), answer: newAnswer };
+      });
+    } else if (hasGroupedQuestions(src)) {
+      practiceQs = orderQuestionsForPractice(src, { limit: 10, keepGroupTogether: true });
+      if (!practiceQs.length) practiceQs = orderQuestionsForPractice(src, { limit: null, keepGroupTogether: true });
+      lastPractice10Indices = practiceQs.map(q => q._sourceIndex).filter(Number.isInteger);
+    } else {
+      const allIdx = src.map((_, i) => i);
+      let available = allIdx.filter(i => !lastPractice10Indices.includes(i));
+      if (available.length < 10) { lastPractice10Indices = []; available = [...allIdx]; }
+      const picked = available.sort(() => Math.random() - .5).slice(0, 10);
+      lastPractice10Indices = picked;
+      practiceQs = picked.map(i => src[i]);
+    }
+    if (!practiceQs.length) {
+      alert("這份題卷目前沒有可作答題目，請通知老師重新發布。");
+      return;
+    }
+    answers = {}; submitted = false; wrongQs = [];
+    window._currentMode = mode;
+    renderPractice();
+    sShowV("sv-practice");
+  } catch (e) {
+    console.error("開始練習失敗", e);
+    alert("開始練習失敗：" + (e.message || e));
   }
-  answers = {}; submitted = false; wrongQs = [];
-  window._currentMode = mode;
-  renderPractice();
-  sShowV("sv-practice");
 };
 
-window.again10 = () => { selMode = 10; window.startPractice(null, 10); };
+function hasGroupedQuestions(questions) {
+  return (questions || []).some(q => q.questionGroup?.id || q.questionGroup?.title);
+}
+
+function hasSkillGroupMode(questions) {
+  return (questions || []).some(q => q.groupMode === true);
+}
+
+function hasFillQuestions(questions) {
+  return (questions || []).some(q => q.type === "fill");
+}
+
+function isFillGroupQuiz(quiz) {
+  return !isMobileCardQuiz(quiz) && hasFillQuestions(quiz?.questions || []) && hasGroupedQuestions(quiz?.questions || []);
+}
+
+function isGroupPracticeQuiz(quiz) {
+  if (!quiz || isMobileCardQuiz(quiz)) return false;
+  const questions = quiz.questions || [];
+  return quiz.groupMode === true || hasSkillGroupMode(questions) || isFillGroupQuiz(quiz);
+}
+
+function isMobileCardQuiz(quiz) {
+  return quiz?.quizType === "mobile-card" || quiz?.mobileVariant === true;
+}
+
+function isDesktopForFill() {
+  const hasMouseLikePointer = window.matchMedia?.("(pointer: fine)")?.matches ?? true;
+  return hasMouseLikePointer && window.innerWidth >= 900;
+}
+
+function orderQuestionsForPractice(questions, { limit = null, keepGroupTogether = false } = {}) {
+  const indexed = dedupeQuestions(questions || []).map((q, i) => ({ ...q, _sourceIndex: q._sourceIndex ?? i, originalNum: q.originalNum ?? q.num }));
+  const ordered = keepGroupTogether ? pickGroupedQuestions(indexed, limit) : shuffle(indexed).slice(0, limit || indexed.length);
+  return ordered.map((q, i) => ({ ...q, displayNum: i + 1 }));
+}
+
+function pickOneQuestionGroup(questions) {
+  const units = buildQuestionUnits(dedupeQuestions(questions || []).map((q, i) => ({ ...q, _sourceIndex: q._sourceIndex ?? i, originalNum: q.originalNum ?? q.num })));
+  if (!units.length) return [];
+  let candidates = units.filter(unit => unit.key !== lastFillGroupKey);
+  if (!candidates.length) candidates = units;
+  const picked = shuffle(candidates)[0];
+  lastFillGroupKey = picked.key;
+  return picked.questions.map((q, i) => ({ ...q, displayNum: i + 1 }));
+}
+
+function buildQuestionUnits(questions) {
+  const units = [];
+  const seen = new Set();
+  questions.forEach((q, i) => {
+    const key = q.questionGroup?.id || q.questionGroup?.title || "single-" + i;
+    if (seen.has(key)) return;
+    seen.add(key);
+    let groupQuestions = questions
+      .filter(item => (item.questionGroup?.id || item.questionGroup?.title || "single-" + item._sourceIndex) === key)
+      .sort((a, b) => Number(a.originalNum ?? a.num ?? 0) - Number(b.originalNum ?? b.num ?? 0));
+    if (groupQuestions.some(item => item.shuffleWithinGroup === true)) groupQuestions = shuffle(groupQuestions);
+    units.push({ key, questions: groupQuestions });
+  });
+  return units;
+}
+
+function pickGroupedQuestions(questions, limit) {
+  const units = buildQuestionUnits(questions);
+  const picked = [];
+  shuffle(units).forEach(unit => {
+    if (limit && picked.length >= limit) return;
+    if (limit && picked.length + unit.questions.length > limit && picked.length > 0) return;
+    picked.push(...unit.questions);
+  });
+  return picked;
+}
+
+function shuffle(items) {
+  return [...items].sort(() => Math.random() - .5);
+}
+
+window.again10 = () => {
+  if (isGroupPracticeQuiz(curQuiz)) { selMode = "group-practice"; window.startPractice(null, "group-practice"); return; }
+  selMode = 10; window.startPractice(null, 10);
+};
 window.againAll = () => { selMode = "all"; window.startPractice(null, "all"); };
-window.doWrongQ = () => { if (wrongQs.length && !isSmallTestMode) window.startPractice(wrongQs, 10); };
+window.doWrongQ = async () => {
+  if (isSmallTestMode) return;
+  const savedWrongQs = await loadWrongQuestions();
+  if (!savedWrongQs.length) { alert("目前沒有錯題需要加強。"); return; }
+  window.startPractice(savedWrongQs, isFillGroupQuiz(curQuiz) ? "fill-wrong" : "wrong-review");
+};
+
+function updateResultActionLabels() {
+  const actions = document.querySelectorAll(".action-btn");
+  const again = actions[0];
+  if (!again) return;
+  const label = again.querySelector(".action-lbl");
+  const desc = again.querySelector(".action-desc");
+  if (isGroupPracticeQuiz(curQuiz)) {
+    if (label) label.textContent = "再來一題組";
+    if (desc) desc.textContent = "換另一個完整題組";
+  } else {
+    if (label) label.textContent = "再來 10 題";
+    if (desc) desc.textContent = "不重複上次題目";
+  }
+}
+
+// Keep the existing collection name so earlier fill-in wrong books remain available.
+function wrongBookRef() {
+  return doc(db, "fill_wrong_books", currentUser.uid + "_" + curQuiz.id);
+}
+
+function wrongQuestionKey(q) {
+  return "q" + (q.originalNum ?? q.num ?? normalizeDedupeText(q.text));
+}
+
+async function loadWrongBook() {
+  if (!currentUser || !curQuiz) return { items: {} };
+  const snap = await getDoc(wrongBookRef());
+  return snap.exists() ? snap.data() : { items: {} };
+}
+
+async function loadWrongQuestions() {
+  const book = await loadWrongBook();
+  return Object.values(book.items || {})
+    .filter(item => item?.active !== false && item.question)
+    .sort((a, b) => (a.groupTitle || "").localeCompare(b.groupTitle || "") || Number(a.num || 0) - Number(b.num || 0))
+    .map(item => ({ ...item.question, originalNum: item.question.originalNum ?? item.question.num }));
+}
+
+async function updateWrongBook(attemptResults, mode) {
+  const isPersistentChoicePractice = (mode === 10 || mode === "wrong-review") && !isFillGroupQuiz(curQuiz);
+  if (!isFillGroupQuiz(curQuiz) && !isPersistentChoicePractice) return;
+  const book = await loadWrongBook();
+  const items = mergeWrongBookItems(book.items, attemptResults);
+  await setDoc(wrongBookRef(), {
+    uid: currentUser.uid,
+    quizId: curQuiz.id,
+    quizName: curQuiz.name,
+    items,
+    updatedAt: serverTimestamp()
+  });
+}
+
+function mergeWrongBookItems(previousItems, attemptResults) {
+  const items = { ...(previousItems || {}) };
+  attemptResults.forEach(({ q, ok }) => {
+    const key = wrongQuestionKey(q);
+    const prev = items[key] || {};
+    if (!ok) {
+      items[key] = {
+        key,
+        active: true,
+        num: q.originalNum ?? q.num,
+        text: q.text,
+        groupId: q.questionGroup?.id || "",
+        groupTitle: q.questionGroup?.title || "",
+        correctStreak: 0,
+        wrongCount: (Number(prev.wrongCount) || 0) + 1,
+        question: buildWrongQuestionSnapshot(q),
+        updatedAtMillis: Date.now()
+      };
+      return;
+    }
+    if (prev.active !== false && prev.question) {
+      const correctStreak = (Number(prev.correctStreak) || 0) + 1;
+      if (correctStreak >= WRONG_BOOK_CORRECT_STREAK) delete items[key];
+      else items[key] = { ...prev, correctStreak, updatedAtMillis: Date.now() };
+    }
+  });
+  return items;
+}
+
+function buildWrongQuestionSnapshot(q) {
+  return {
+    type: q.type || "choice",
+    num: q.originalNum ?? q.num ?? 0,
+    originalNum: q.originalNum ?? q.num ?? 0,
+    text: q.text || "",
+    answer: q.answer ?? "",
+    answerText: q.answerText ?? q.answer ?? "",
+    acceptedAnswers: Array.isArray(q.acceptedAnswers) ? q.acceptedAnswers : [],
+    options: Array.isArray(q.options) ? q.options : [],
+    gradingMode: q.gradingMode || "strict",
+    explain: q.explain || "",
+    questionGroup: q.questionGroup || null,
+    sharedImageUrl: q.sharedImageUrl || "",
+    sharedImageAssetId: q.sharedImageAssetId || "",
+    sharedImageName: q.sharedImageName || ""
+  };
+}
 
 function renderPractice() {
   document.getElementById("prac-title").textContent = curQuiz.name;
   document.getElementById("prac-meta").textContent = isSmallTestMode
     ? `${practiceQs.length} 題・限時 ${curQuiz.durationMin || 0} 分鐘`
-    : practiceQs.length + " 題";
+    : `${practiceQs.length} 題${window._currentMode === "group-practice" ? "・題組練習" : window._currentMode === "fill-wrong" ? "・錯題題組加強" : window._currentMode === "wrong-review" ? "・錯題加強" : ""}`;
   document.getElementById("submit-row").style.display = "block";
   document.getElementById("prog-dots").innerHTML = practiceQs.map((_, i) => `<div class="prog-dot" id="pd-${i}"></div>`).join('');
-  document.getElementById("prac-qs").innerHTML = practiceQs.map((q, qi) => `
+  const shownGroups = new Set();
+  const fillNotice = practiceQs.some(q => q.type === "fill")
+    ? `<div class="card" style="border-color:var(--warn);background:var(--warn-light);margin-bottom:14px;">
+        <div style="font-size:13px;font-weight:800;color:var(--warn);margin-bottom:4px;">填充題作答提醒</div>
+        <div style="font-size:13px;line-height:1.7;color:var(--text2);">題幹資料可協助複製與貼上；貼入答案欄後，請自行刪除多餘文字，或補上必要文字，讓答案符合題目要求。</div>
+      </div>`
+    : "";
+  document.getElementById("prac-qs").innerHTML = fillNotice + practiceQs.map((q, qi) => `
     <div class="q-card">
-      <div class="q-label">第 ${qi+1} 題 · Q${q.num}</div>
+      ${renderQuestionImage(q)}
+      ${renderQuestionGroupCard(q.questionGroup, shownGroups)}
+      <div class="q-label">第 ${q.displayNum || qi+1} 題${q.originalNum && q.originalNum !== (q.displayNum || qi+1) ? ` · 原 Q${q.originalNum}` : ""}</div>
       <div class="q-text">${q.text}</div>
-      <div class="options">${(q.options||[]).map((o, oi) => `
+      ${q.type === "fill" ? renderFillInput(q, qi) : `<div class="options">${(q.options||[]).map((o, oi) => `
         <div class="option" id="o-${qi}-${oi}" onclick="pick(${qi},${oi})">
           <div class="opt-badge">${OPTS[oi]}</div><div>${o}</div>
-        </div>`).join('')}</div>
+        </div>`).join('')}</div>`}
       <div class="q-explain" id="ex-${qi}"><div class="explain-tag">AI 詳解</div><div id="ex-body-${qi}"></div></div>
     </div>`).join('');
 }
+
+function renderFillInput(q, qi) {
+  return `<div class="fill-answer-wrap" style="display:grid;gap:6px;margin-top:12px;">
+    <label style="font-size:12px;color:var(--text3);font-weight:700;" for="f-${qi}">輸入答案（限桌機）</label>
+    <input class="form-input" id="f-${qi}" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" oninput="pickFill(${qi}, this.value)" placeholder="請依題目格式輸入" style="font-size:16px;">
+  </div>`;
+}
+
+function renderQuestionGroupCard(group, shownGroups) {
+  if (!group || !Array.isArray(group.material) || !group.material.length) return "";
+  const key = group.id || group.title || group.material.join("|");
+  const isRepeat = shownGroups.has(key);
+  shownGroups.add(key);
+  const imageUrl = group.imageUrl || group.imageDataUrl || "";
+  const materialHtml = shouldRenderCopyMaterial(group) ? renderCopyMaterialTable(group.material) : group.material.map(line => `<div style="font-size:12px;line-height:1.55;padding:7px 8px;border:1px solid var(--border);border-radius:7px;background:white;font-family:var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;">${escapeHtml(line)}</div>`).join("");
+  return `<details class="question-group-card" ${isRepeat ? "" : "open"} style="border:1px solid var(--border);border-radius:10px;background:#f7fbff;margin:0 0 14px;overflow:hidden;">
+    <summary style="list-style:none;cursor:pointer;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+      <span>
+        <span style="display:block;font-size:13px;font-weight:800;color:var(--blue);">${escapeHtml(group.title || "題組資料")}</span>
+        ${group.rangeText ? `<span style="display:block;font-size:12px;color:var(--text3);margin-top:2px;">${escapeHtml(group.rangeText)}</span>` : ""}
+      </span>
+      <span style="font-size:12px;color:var(--text3);white-space:nowrap;">展開/收合</span>
+    </summary>
+    <div style="padding:0 12px 12px;display:grid;gap:6px;">
+      ${imageUrl ? `<button type="button" onclick="openQuestionImage('${escapeJs(imageUrl)}','${escapeJs(group.imageName || group.title || "題組圖片")}')" style="display:block;width:100%;border:0;background:transparent;padding:0;margin:0 0 8px;cursor:zoom-in;"><img src="${escapeAttr(imageUrl)}" alt="${escapeAttr(group.imageName || "題組圖片")}" style="display:block;width:100%;max-height:min(62vh,760px);object-fit:contain;border:1px solid var(--border);border-radius:8px;background:white;"><div style="font-size:12px;color:var(--text3);text-align:center;margin-top:6px;">點圖可放大查看</div></button>` : ""}
+      ${materialHtml}
+    </div>
+  </details>`;
+}
+
+function renderCopyMaterialTable(material) {
+  const rows = parseCopyMaterialRows(material || []).filter(row => row.value);
+  return `<div class="copy-material-table" style="border:1px solid var(--border);border-radius:8px;overflow:hidden;background:white;">
+    <div style="display:grid;grid-template-columns:82px minmax(150px,.85fr) minmax(320px,2fr);background:var(--surface2);font-size:12px;font-weight:800;color:var(--text2);">
+      <div style="padding:8px 10px;border-right:1px solid var(--border);">序號</div>
+      <div style="padding:8px 10px;border-right:1px solid var(--border);">欄名</div>
+      <div style="padding:8px 10px;">內容</div>
+    </div>
+    ${rows.map((row, idx) => `<div style="display:grid;grid-template-columns:82px minmax(150px,.85fr) minmax(320px,2fr);border-top:1px solid var(--border);font-size:12px;line-height:1.5;">
+      <div style="padding:8px 10px;border-right:1px solid var(--border);font-family:var(--mono);font-weight:800;color:var(--blue);white-space:pre-wrap;overflow-wrap:anywhere;">${escapeHtml(row.seq || "—")}</div>
+      <div style="padding:8px 10px;border-right:1px solid var(--border);font-weight:700;color:var(--text2);white-space:pre-wrap;overflow-wrap:anywhere;">${escapeHtml(row.label)}</div>
+      <div style="padding:7px 10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start;font-family:var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;">
+        <span>${escapeHtml(row.value)}</span>
+        <button type="button" class="btn btn-sm" onclick="copyGroupMaterial('${escapeJs(row.value)}', this)" style="padding:4px 7px;font-size:11px;">COPY</button>
+      </div>
+    </div>`).join("")}
+  </div>`;
+}
+
+function shouldRenderCopyMaterial(group) {
+  const material = Array.isArray(group?.material) ? group.material : [];
+  if (group?.copyMode) return true;
+  return material.some(line => {
+    const text = String(line || "").trim();
+    return parseFieldTableRow(text) || parsePipeFieldLine(text) || parseSwiftFieldLine(text) || /^.{1,80}?[：:]\s*\S+/.test(text);
+  });
+}
+
+function parseCopyMaterialLine(line) {
+  const text = String(line || "").trim();
+  const tableRow = parseFieldTableRow(text);
+  if (tableRow) return tableRow;
+  const pipeRow = parsePipeFieldLine(text);
+  if (pipeRow) return pipeRow;
+  const match = text.match(/^(.{1,80}?)[：:]\s*(.+)$/);
+  if (match) {
+    const field = parseFieldLabel(match[1].trim());
+    return { ...field, value: match[2].trim() };
+  }
+  return { seq: "", label: "資料", value: text };
+}
+
+function parseFieldTableRow(line) {
+  const text = String(line || "").trim();
+  if (!text.startsWith("欄位表格列｜")) return null;
+  const parts = text.split("｜");
+  return {
+    seq: (parts[1] || "").trim(),
+    label: (parts[2] || "資料").trim() || "資料",
+    value: parts.slice(3).join("｜").trim()
+  };
+}
+
+function parsePipeFieldLine(line) {
+  const text = String(line || "").trim();
+  const delimiter = text.includes("｜") ? "｜" : text.includes("|") ? "|" : "";
+  if (!delimiter) return null;
+  const parts = text.split(delimiter).map(part => part.trim()).filter(Boolean);
+  if (parts.length < 2) return null;
+  const field = parseFieldLabel(parts[0]);
+  return { ...field, value: parts.slice(1).join("｜") };
+}
+
+function parseCopyMaterialRows(material) {
+  const rows = [];
+  const lines = (material || []).map(line => String(line || "").trim()).filter(Boolean);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const swiftField = parseSwiftFieldLine(line);
+    if (swiftField && i + 1 < lines.length && isLikelyFieldValueLine(lines[i + 1])) {
+      rows.push({ ...swiftField, value: lines[i + 1] });
+      i++;
+      continue;
+    }
+    rows.push(parseCopyMaterialLine(line));
+  }
+  return rows;
+}
+
+function parseSwiftFieldLine(line) {
+  const text = String(line || "").trim();
+  const match = text.match(/^([0-9]{2}[A-Z]?)\s+(.+)$/i);
+  if (!match) return null;
+  const name = match[2].trim();
+  if (!/[A-Za-z]/.test(name)) return null;
+  if (/[:：]/.test(text)) return null;
+  if (name.length > 60) return null;
+  return { seq: match[1].toUpperCase(), label: name };
+}
+
+function parseFieldLabel(label) {
+  const text = String(label || "").trim();
+  const leadingCode = text.match(/^([0-9]{2}[A-Z]?)\s*[：:]\s*(.+)$/i) || text.match(/^([0-9]{2}[A-Z]?)\s+(.+)$/i);
+  if (leadingCode) return { seq: leadingCode[1].toUpperCase(), label: leadingCode[2].trim() || "資料" };
+  const starMatch = text.match(/^(.*?)\s*\*?([0-9]{2}[A-Z]?)\s*$/i);
+  if (starMatch && /[A-Za-z]/.test(starMatch[1])) {
+    return { seq: starMatch[2].toUpperCase(), label: starMatch[1].trim() };
+  }
+  return { seq: "", label: text || "資料" };
+}
+
+function isLikelyFieldValueLine(line) {
+  const text = String(line || "").trim();
+  if (!text) return false;
+  if (/^(題目|答案|答案限制|詳解|題組|題幹)/.test(text)) return false;
+  if (parseSwiftFieldLine(text)) return false;
+  return true;
+}
+
+window.copyGroupMaterial = async (value, btn) => {
+  try {
+    await copyText(value);
+    flashCopyButton(btn, "已複製");
+  } catch (e) {
+    alert("複製失敗，請手動選取文字複製。");
+  }
+};
+
+async function copyText(value) {
+  const text = String(value ?? "");
+  if (navigator.clipboard?.writeText && window.isSecureContext) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.setAttribute("readonly", "");
+  ta.style.position = "fixed";
+  ta.style.left = "-9999px";
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand("copy");
+  ta.remove();
+}
+
+function flashCopyButton(btn, text) {
+  if (!btn) return;
+  const original = btn.textContent;
+  btn.textContent = text;
+  btn.disabled = true;
+  setTimeout(() => {
+    btn.textContent = original;
+    btn.disabled = false;
+  }, 900);
+}
+
+function renderQuestionImage(q) {
+  const url = q.sharedImageUrl || curQuiz?.sharedImageUrl || "";
+  if (!url) return "";
+  const name = q.sharedImageName || curQuiz?.sharedImageName || "題目參考圖";
+  return `<button type="button" class="question-image-btn" onclick="openQuestionImage('${escapeJs(url)}','${escapeJs(name)}')" aria-label="放大題目參考圖" style="display:block;width:100%;border:0;background:transparent;padding:0;margin:0 0 14px;cursor:zoom-in;">
+    <img src="${escapeAttr(url)}" alt="${escapeAttr(name)}" style="display:block;width:100%;max-height:min(58vh,680px);object-fit:contain;border:1px solid var(--border);border-radius:10px;background:#fff;">
+    <div style="font-size:12px;color:var(--text3);text-align:center;margin-top:6px;">點圖可放大查看</div>
+  </button>`;
+}
+
+window.openQuestionImage = (url, name = "題目參考圖") => {
+  const existing = document.getElementById("question-image-modal");
+  if (existing) existing.remove();
+  const modal = document.createElement("div");
+  modal.id = "question-image-modal";
+  modal.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;";
+  modal.innerHTML = `
+    <button type="button" onclick="closeQuestionImage()" style="position:absolute;top:12px;right:12px;border:0;border-radius:999px;background:white;color:#111;font-size:14px;font-weight:700;padding:8px 12px;">關閉</button>
+    <img src="${escapeAttr(url)}" alt="${escapeAttr(name)}" style="max-width:100%;max-height:88vh;object-fit:contain;background:white;border-radius:10px;">
+    <div style="color:white;font-size:13px;margin-top:8px;">${escapeHtml(name)}</div>`;
+  modal.addEventListener("click", e => { if (e.target === modal) closeQuestionImage(); });
+  document.body.appendChild(modal);
+};
+
+async function hydrateQuizSharedImage(quiz) {
+  const assetId = quiz.sharedImageAssetId || (quiz.questions || []).find(q => q.sharedImageAssetId)?.sharedImageAssetId || "";
+  if (!assetId || quiz.sharedImageUrl) return;
+  try {
+    if (!questionAssetCache[assetId]) {
+      const snap = await getDoc(doc(db, "question_assets", assetId));
+      questionAssetCache[assetId] = snap.exists() ? (snap.data().dataUrl || "") : "";
+    }
+    quiz.sharedImageUrl = questionAssetCache[assetId] || "";
+    (quiz.questions || []).forEach(q => {
+      if (!q.sharedImageUrl && (!q.sharedImageAssetId || q.sharedImageAssetId === assetId)) q.sharedImageUrl = quiz.sharedImageUrl;
+      if (!q.sharedImageName && quiz.sharedImageName) q.sharedImageName = quiz.sharedImageName;
+    });
+  } catch (e) {
+    console.warn("共同參考圖讀取失敗", e);
+  }
+}
+
+async function hydrateQuizGroupImages(quiz) {
+  const groups = new Map();
+  (quiz.questions || []).forEach(q => {
+    const group = q.questionGroup;
+    if (group?.imageAssetId) groups.set(group.imageAssetId, group);
+  });
+  for (const [assetId, group] of groups.entries()) {
+    try {
+      if (!questionAssetCache[assetId]) {
+        const snap = await getDoc(doc(db, "question_assets", assetId));
+        questionAssetCache[assetId] = snap.exists() ? (snap.data().dataUrl || "") : "";
+      }
+      const imageUrl = questionAssetCache[assetId] || "";
+      if (!imageUrl) continue;
+      (quiz.questions || []).forEach(q => {
+        if (q.questionGroup?.imageAssetId === assetId) q.questionGroup.imageUrl = imageUrl;
+      });
+    } catch (e) {
+      console.warn("題組圖片讀取失敗", e);
+    }
+  }
+}
+
+window.closeQuestionImage = () => {
+  document.getElementById("question-image-modal")?.remove();
+};
 
 window.pick = (qi, oi) => {
   if (submitted) return;
@@ -305,18 +999,77 @@ window.pick = (qi, oi) => {
   const dot = document.getElementById(`pd-${qi}`); if (dot) dot.classList.add("done");
 };
 
+window.pickFill = (qi, value) => {
+  if (submitted) return;
+  answers[qi] = value;
+  const dot = document.getElementById(`pd-${qi}`);
+  if (dot) dot.classList.toggle("done", Boolean(String(value || "").trim()));
+};
+
+function compareFillAnswer(q, value) {
+  const normalized = normalizeFillAnswer(value);
+  const accepted = Array.isArray(q.acceptedAnswers) && q.acceptedAnswers.length
+    ? q.acceptedAnswers
+    : [q.answerText || q.answer || ""];
+  return accepted.some(ans => matchFillAnswer(ans, normalized));
+}
+
+function matchFillAnswer(answerPattern, normalizedValue) {
+  const normalizedPattern = normalizeFillAnswer(answerPattern);
+  if (!/xxx/i.test(String(answerPattern || ""))) return normalizedPattern === normalizedValue;
+  const pattern = "^" + normalizedPattern
+    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    .replace(/X{3,}/g, "X+") + "$";
+  return new RegExp(pattern).test(normalizedValue);
+}
+
+function normalizeFillAnswer(value) {
+  return String(value ?? "")
+    .trim()
+    .replace(/[，]/g, ",")
+    .replace(/[．。]/g, ".")
+    .replace(/\s+/g, " ")
+    .toUpperCase();
+}
+
+function primaryFillAnswer(q) {
+  return (Array.isArray(q.acceptedAnswers) && q.acceptedAnswers[0]) || q.answerText || q.answer || "";
+}
+
+function renderResultAnswer(q, chosen, ok) {
+  if (q.type === "fill") {
+    const right = escapeHtml(primaryFillAnswer(q));
+    const mine = escapeHtml(chosen || "未作答");
+    return `<div style="font-size:12px;color:var(--text2);margin-bottom:7px;">正確答案：<strong style="color:var(--accent)">${right}</strong>${!ok ? `　你的答案：<span style="color:var(--danger)">${mine}</span>` : ""}</div>`;
+  }
+  return `<div style="font-size:12px;color:var(--text2);margin-bottom:7px;">正確答案：<strong style="color:var(--accent)">${OPTS[q.answer]}. ${q.options[q.answer]}</strong>${chosen!==undefined&&!ok?`　你的答案：<span style="color:var(--danger)">${OPTS[chosen]}. ${q.options[chosen]}</span>`:""}</div>`;
+}
+
 window.submitPractice = async () => {
   if (submitted) return; submitted = true;
   let correct = 0; wrongQs = [];
+  const attemptResults = [];
   practiceQs.forEach((q, qi) => {
     const chosen = answers[qi];
-    q.options.forEach((_, oi) => {
-      const el = document.getElementById(`o-${qi}-${oi}`);
-      el.classList.add("locked"); el.classList.remove("selected");
-      if (oi === q.answer) el.classList.add("correct");
-      else if (oi === chosen && chosen !== q.answer) el.classList.add("wrong");
-    });
-    const ok = chosen === q.answer; if (ok) correct++; else wrongQs.push(q);
+    let ok = false;
+    if (q.type === "fill") {
+      const input = document.getElementById(`f-${qi}`);
+      if (input) {
+        input.disabled = true;
+        input.style.borderColor = compareFillAnswer(q, chosen) ? "var(--accent)" : "var(--danger)";
+      }
+      ok = compareFillAnswer(q, chosen);
+    } else {
+      (q.options || []).forEach((_, oi) => {
+        const el = document.getElementById(`o-${qi}-${oi}`);
+        el.classList.add("locked"); el.classList.remove("selected");
+        if (oi === q.answer) el.classList.add("correct");
+        else if (oi === chosen && chosen !== q.answer) el.classList.add("wrong");
+      });
+      ok = chosen === q.answer;
+    }
+    if (ok) correct++; else wrongQs.push(q);
+    attemptResults.push({ q, ok });
     const dot = document.getElementById(`pd-${qi}`);
     if (dot) { dot.classList.remove("done"); dot.classList.add(ok ? "done" : "wrong-dot"); }
     const exBox = document.getElementById(`ex-${qi}`); const exBody = document.getElementById(`ex-body-${qi}`);
@@ -327,6 +1080,7 @@ window.submitPractice = async () => {
   const mode = window._currentMode || selMode;
   const pct = Math.round(correct / practiceQs.length * 100);
   const wc = practiceQs.length - correct;
+  const shouldSaveQuestionResults = mode === "all" || mode === "small-test" || mode === "group-practice";
 
   // 儲存到 Firestore
   try {
@@ -335,10 +1089,21 @@ window.submitPractice = async () => {
       studentId: currentUser.uid, studentName: userData.name,
       role: userData.role, occupation: userData.occupation || null,
       quizId: curQuiz.id, quizName: curQuiz.name,
+      quizType: curQuiz.quizType || "practice",
+      subjectType: quizSubjectType(curQuiz),
       score: pct, correct, total: practiceQs.length, mode,
       answers: Object.fromEntries(practiceQs.map((_, qi) => [qi, answers[qi] ?? -1])),
+      questionResults: shouldSaveQuestionResults ? practiceQs.map((q, qi) => ({
+        num: q.displayNum || qi + 1, originalNum: q.originalNum ?? q.num, text: q.text,
+        type: q.type || "choice",
+        chosen: answers[qi] ?? (q.type === "fill" ? "" : -1),
+        answer: q.type === "fill" ? primaryFillAnswer(q) : q.answer,
+        correct: q.type === "fill" ? compareFillAnswer(q, answers[qi]) : answers[qi] === q.answer
+      })) : null,
       createdAt: serverTimestamp()
     });
+
+    await updateWrongBook(attemptResults, mode);
 
     // 個人統計
     const statKey = currentUser.uid + "_" + curQuiz.id;
@@ -356,21 +1121,34 @@ window.submitPractice = async () => {
     prev.updatedAt = serverTimestamp();
     await setDoc(statRef, prev);
 
-    // 錯題統計（考全部才存）
-    if (mode === "all" && userData.class) {
-      const errKey = userData.class + "_" + curQuiz.id;
+    // 錯題統計（考全部、小考、術科題組練習才存；一般10題練習不列入）
+    if (shouldSaveQuestionResults && userData.class) {
+      const errKey = userData.class + "_" + curQuiz.id + (mode === "group-practice" ? "_group" : "");
       const errRef = doc(db, "class_errors", errKey);
       const errSnap = await getDoc(errRef);
+      const statLabel = mode === "small-test" ? "小考" : mode === "group-practice" ? "術科題組練習" : "考全部";
       const errData = errSnap.exists() ? errSnap.data() : {
         class: userData.class, quizId: curQuiz.id, quizName: curQuiz.name,
+        quizType: curQuiz.quizType || (mode === "small-test" ? "small-test" : "practice"),
+        subjectType: quizSubjectType(curQuiz),
+        mode, statLabel,
         totalExams: 0, questionErrors: {}
       };
+      errData.class = userData.class;
+      errData.quizId = curQuiz.id;
+      errData.quizName = curQuiz.name;
+      errData.quizType = errData.quizType || curQuiz.quizType || (mode === "small-test" ? "small-test" : "practice");
+      errData.subjectType = errData.subjectType || quizSubjectType(curQuiz);
+      errData.mode = errData.mode || mode;
+      errData.statLabel = errData.statLabel || statLabel;
       errData.totalExams = (errData.totalExams||0)+1;
       practiceQs.forEach((q, qi) => {
-        const qKey = "q" + q.num;
-        if (!errData.questionErrors[qKey]) errData.questionErrors[qKey] = { num: q.num, text: q.text, wrong: 0, total: 0 };
+        const statNum = q.originalNum ?? q.num;
+        const qKey = "q" + statNum;
+        if (!errData.questionErrors[qKey]) errData.questionErrors[qKey] = { num: statNum, text: q.text, wrong: 0, total: 0 };
         errData.questionErrors[qKey].total++;
-        if (answers[qi] !== q.answer) errData.questionErrors[qKey].wrong++;
+        const isCorrect = q.type === "fill" ? compareFillAnswer(q, answers[qi]) : answers[qi] === q.answer;
+        if (!isCorrect) errData.questionErrors[qKey].wrong++;
       });
       errData.updatedAt = serverTimestamp();
       await setDoc(errRef, errData);
@@ -381,25 +1159,30 @@ window.submitPractice = async () => {
   document.getElementById("score-big").textContent = pct + "分";
   document.getElementById("score-big").className = "score-big " + (pct>=80?"great":pct>=60?"ok":"bad");
   document.getElementById("score-sub").textContent = curQuiz.name + "・批改完成";
+  document.getElementById("score-encourage").textContent = pickScoreMessage(pct);
+  if (pct === 100) launchPerfectScoreCelebration();
   document.getElementById("sc-correct").textContent = correct;
   document.getElementById("sc-wrong").textContent = wc;
   document.getElementById("sc-total").textContent = practiceQs.length;
   const wb = document.getElementById("wrong-btn"); const wd = document.getElementById("wrong-desc");
-  if (wc === 0) { wb.style.opacity = ".4"; wb.style.cursor = "default"; wd.textContent = "本次全部答對！"; }
-  else { wb.style.opacity = "1"; wb.style.cursor = "pointer"; wd.textContent = `針對本次 ${wc} 題錯題`; }
+  updateResultActionLabels();
+  wb.style.opacity = "1";
+  wb.style.cursor = "pointer";
+  wd.textContent = isFillGroupQuiz(curQuiz) ? "答對 2 次後自動移除" : "錯題答對 2 次後自動移除";
   document.querySelectorAll(".action-btn").forEach(btn => btn.style.display = "");
   if (isSmallTestMode) {
     document.querySelectorAll(".action-btn:not(.back-btn)").forEach(btn => btn.style.display = "none");
   }
   document.getElementById("result-qs").innerHTML = practiceQs.map((q, qi) => {
-    const chosen = answers[qi]; const ok = chosen === q.answer;
+    const chosen = answers[qi];
+    const ok = q.type === "fill" ? compareFillAnswer(q, chosen) : chosen === q.answer;
     return `<div style="margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--border);">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
-        <span style="font-size:11px;font-family:var(--mono);color:var(--text3);">Q${q.num}</span>
+        <span style="font-size:11px;font-family:var(--mono);color:var(--text3);">Q${q.displayNum || qi+1}${q.originalNum && q.originalNum !== (q.displayNum || qi+1) ? ` / 原Q${q.originalNum}` : ""}</span>
         <span style="font-size:12px;padding:1px 8px;border-radius:99px;font-weight:600;background:${ok?"var(--accent-light)":"var(--danger-light)"};color:${ok?"var(--accent)":"var(--danger)"};">${ok?"✓ 正確":"✗ 錯誤"}</span>
       </div>
       <div style="font-size:13px;line-height:1.6;margin-bottom:7px;">${q.text}</div>
-      <div style="font-size:12px;color:var(--text2);margin-bottom:7px;">正確答案：<strong style="color:var(--accent)">${OPTS[q.answer]}. ${q.options[q.answer]}</strong>${chosen!==undefined&&!ok?`　你的答案：<span style="color:var(--danger)">${OPTS[chosen]}. ${q.options[chosen]}</span>`:""}</div>
+      ${renderResultAnswer(q, chosen, ok)}
       <div class="explain-box"><div class="explain-tag">AI 詳解</div>${q.explain}</div>
     </div>`;
   }).join('');
@@ -407,44 +1190,279 @@ window.submitPractice = async () => {
   sShowV("sv-result");
 };
 
+function pickScoreMessage(score) {
+  const list = SCORE_MESSAGES[score === 100 ? "perfect" : score >= 80 ? "high" : score >= 60 ? "pass" : score >= 40 ? "developing" : "low"];
+  return list[Math.floor(Math.random() * list.length)];
+}
+
+function launchPerfectScoreCelebration() {
+  const old = document.getElementById("perfect-score-celebration");
+  if (old) old.remove();
+  const wrap = document.createElement("div");
+  wrap.id = "perfect-score-celebration";
+  wrap.className = "celebration-burst";
+  const colors = ["#2f8f46", "#378add", "#d69522", "#d94a4a", "#6e57c7"];
+  const pieces = Array.from({ length: 42 }, (_, i) => {
+    const angle = (Math.PI * 2 * i) / 42;
+    const radius = 110 + (i % 7) * 18;
+    const x = Math.cos(angle) * radius;
+    const y = Math.sin(angle) * radius;
+    const color = colors[i % colors.length];
+    return `<span class="celebration-piece" style="--x:${x.toFixed(1)}px;--y:${y.toFixed(1)}px;--rot:${(i * 29) % 180}deg;--delay:${(i % 6) * 18}ms;background:${color};"></span>`;
+  }).join("");
+  wrap.innerHTML = pieces;
+  document.body.appendChild(wrap);
+  setTimeout(() => wrap.remove(), 1100);
+}
+
 // 成績記錄
 async function renderRecord() {
   const el = document.getElementById("my-hist");
   const sumEl = document.getElementById("my-stat-summary");
+  const dashEl = document.getElementById("progress-dashboard");
+  dashEl.innerHTML = '<div class="progress-empty">正在整理你的學習進度...</div>';
+  sumEl.innerHTML = '';
   el.innerHTML = '<div style="font-size:13px;color:var(--text3);text-align:center;padding:20px;">載入中...</div>';
   try {
     const snap = await getDocs(query(collection(db, "results"), where("uid", "==", currentUser.uid), orderBy("createdAt", "desc")));
-    const records = snap.docs.map(d => d.data());
-    if (!records.length) { sumEl.innerHTML = ''; el.innerHTML = '<div style="font-size:13px;color:var(--text3);text-align:center;padding:20px;">尚無記錄，快去練習吧！</div>'; return; }
+    const records = snap.docs.map(d => d.data()).sort((a, b) => sortTimeDesc(a.createdAt, b.createdAt));
+    if (!records.length) {
+      dashEl.innerHTML = '<div class="progress-empty">完成第一次練習後，這裡會顯示各題卷掌握度、練習投入量與下一步建議。</div>';
+      el.innerHTML = '<div style="font-size:13px;color:var(--text3);text-align:center;padding:20px;">尚無記錄，快去練習吧！</div>';
+      return;
+    }
     const rec10 = records.filter(r => r.mode !== "all");
     const recAll = records.filter(r => r.mode === "all");
-    const avg10 = rec10.length ? Math.round(rec10.reduce((s,r)=>s+r.score,0)/rec10.length) : null;
-    const avgAll = recAll.length ? Math.round(recAll.reduce((s,r)=>s+r.score,0)/recAll.length) : null;
-    sumEl.innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-      <div style="background:var(--surface2);border-radius:var(--radius-sm);padding:14px;text-align:center;">
-        <div style="font-size:11px;color:var(--text3);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px;">10題練習</div>
-        <div style="font-size:26px;font-weight:700;font-family:var(--mono);color:var(--blue);">${rec10.length}</div>
-        <div style="font-size:11px;color:var(--text3);margin-top:2px;">次練習</div>
-        <div style="font-size:20px;font-weight:600;font-family:var(--mono);color:${avg10>=80?"var(--accent)":avg10>=60?"var(--warn)":"var(--danger)"};margin-top:6px;">${avg10 !== null ? avg10+"分" : "—"}</div>
-        <div style="font-size:11px;color:var(--text3);">平均成績</div>
-      </div>
-      <div style="background:var(--surface2);border-radius:var(--radius-sm);padding:14px;text-align:center;">
-        <div style="font-size:11px;color:var(--text3);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px;">考全部</div>
-        <div style="font-size:26px;font-weight:700;font-family:var(--mono);color:var(--accent);">${recAll.length}</div>
-        <div style="font-size:11px;color:var(--text3);margin-top:2px;">次小考</div>
-        <div style="font-size:20px;font-weight:600;font-family:var(--mono);color:${avgAll>=80?"var(--accent)":avgAll>=60?"var(--warn)":"var(--danger)"};margin-top:6px;">${avgAll !== null ? avgAll+"分" : "—"}</div>
-        <div style="font-size:11px;color:var(--text3);">平均成績</div>
-      </div>
-    </div>`;
+    dashEl.innerHTML = renderProgressDashboard(records, rec10, recAll);
     el.innerHTML = records.map(r => {
-      const modeLabel = r.mode === "all" ? "📋 考全部" : "🔄 10題練習";
+      const modeLabel = r.quizType === "mobile-card"
+        ? (r.mode === "all" ? "手機版全題" : "手機版10題")
+        : r.mode === "all" ? "全題模擬" : "10題練習";
+      const quizName = escapeHtml(r.quizName || "未命名題卷");
       return `<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);">
-        <div style="flex:1"><div style="font-size:13px;font-weight:500;">${r.quizName}</div>
-        <div style="font-size:12px;color:var(--text3);margin-top:2px;">${modeLabel}・答對 ${r.correct}/${r.total}</div></div>
-        <div style="font-size:18px;font-weight:700;font-family:var(--mono);color:${r.score>=80?"var(--accent)":r.score>=60?"var(--warn)":"var(--danger)"};">${r.score}分</div>
+        <div style="flex:1"><div style="font-size:13px;font-weight:500;">${quizName}</div>
+        <div style="font-size:12px;color:var(--text3);margin-top:2px;">${modeLabel}，答對 ${Number(r.correct) || 0}/${Number(r.total) || 0}</div></div>
+        <div style="font-size:18px;font-weight:700;font-family:var(--mono);color:${scoreColor(Number(r.score) || 0)};">${Number(r.score) || 0}分</div>
       </div>`;
     }).join('');
-  } catch(e) { el.innerHTML = `<div style="color:var(--danger);text-align:center;padding:20px;">讀取失敗：${e.message}</div>`; }
+  } catch(e) {
+    dashEl.innerHTML = '';
+    el.innerHTML = `<div style="color:var(--danger);text-align:center;padding:20px;">讀取失敗：${escapeHtml(e.message)}</div>`;
+  }
+}
+
+function renderProgressDashboard(records, rec10, recAll) {
+  const totalQuestions = records.reduce((sum, r) => sum + (Number(r.total) || 0), 0);
+  const todayCount = countSince(records, 1);
+  const weekCount = countSince(records, 7);
+  const streak = calcPracticeStreak(records);
+  const passRate = recAll.length
+    ? Math.round(recAll.filter(r => Number(r.score) >= 60).length / recAll.length * 100)
+    : null;
+  const quizStats = buildQuizStats(records);
+  const focusQuiz = pickFocusQuiz(quizStats);
+  const improvedQuiz = quizStats.filter(q => q.trend !== null && q.trend > 0).sort((a, b) => b.trend - a.trend)[0] || null;
+  const topRows = quizStats.slice(0, 6).map(renderQuizMasteryRow).join('');
+  const title = progressTitle(focusQuiz, weekCount, passRate);
+  const note = progressNote(focusQuiz, improvedQuiz, quizStats.length);
+  const focusLabel = focusQuiz ? scoreBandLabel(focusQuiz.recentAvg) : "累積資料";
+  const focusDesc = focusQuiz ? nextStepText(focusQuiz) : "完成兩次以上練習後，系統會開始指出最需要補強的題卷。";
+
+  return `
+    <div class="progress-hero">
+      <div>
+        <div class="progress-kicker">分卷進步儀表</div>
+        <div class="progress-title">${escapeHtml(title)}</div>
+        <div class="progress-note">${escapeHtml(note)}</div>
+      </div>
+      <div class="effort-badge">
+        <div class="effort-number">${totalQuestions}</div>
+        <div class="effort-label">累積答題</div>
+      </div>
+    </div>
+    <div class="progress-grid">
+      <div class="progress-metric"><div class="metric-label">今日練習</div><div class="metric-value">${todayCount}<span>回</span></div><div class="metric-sub">今天完成的練習次數</div></div>
+      <div class="progress-metric"><div class="metric-label">本週練習</div><div class="metric-value">${weekCount}<span>回</span></div><div class="metric-sub">近 7 天投入量</div></div>
+      <div class="progress-metric"><div class="metric-label">連續練習</div><div class="metric-value">${streak}<span>天</span></div><div class="metric-sub">最近一次：${escapeHtml(shortDate(records[0]?.createdAt) || "今天")}</div></div>
+      <div class="progress-metric"><div class="metric-label">模擬及格率</div><div class="metric-value">${passRate === null ? "—" : passRate + "<span>%</span>"}</div><div class="metric-sub">${recAll.length ? `已完成 ${recAll.length} 次全題` : "完成全題後開始統計"}</div></div>
+    </div>
+    <div class="progress-lower">
+      <div class="trend-panel">
+        <div class="mini-head"><span>分卷掌握度</span><span>最近 5 次 / 最佳</span></div>
+        <div class="quiz-mastery-list">${topRows || '<div class="progress-empty compact">還沒有足夠資料</div>'}</div>
+      </div>
+      <div class="focus-panel">
+        <div class="mini-head"><span>下一步</span><span>${escapeHtml(focusLabel)}</span></div>
+        <div class="focus-title">${focusQuiz ? escapeHtml(focusQuiz.name) : "先累積練習紀錄"}</div>
+        <div class="focus-desc">${escapeHtml(focusDesc)}</div>
+        ${improvedQuiz ? `<div class="focus-good">進步最多：${escapeHtml(improvedQuiz.name)} +${improvedQuiz.trend} 分</div>` : ""}
+      </div>
+    </div>`;
+}
+
+function buildQuizStats(records) {
+  const grouped = new Map();
+  records.forEach(r => {
+    const name = r.quizName || "未命名題卷";
+    if (!grouped.has(name)) grouped.set(name, []);
+    grouped.get(name).push(r);
+  });
+  return [...grouped.entries()].map(([name, list]) => {
+    const recent = list.slice(0, 5);
+    const previous = list.slice(5, 10);
+    const recentAvg = avgScore(recent);
+    const previousAvg = previous.length ? avgScore(previous) : null;
+    const trend = previousAvg === null ? null : recentAvg - previousAvg;
+    const bestScore = Math.max(...list.map(r => Number(r.score) || 0));
+    const latestScore = Number(list[0]?.score) || 0;
+    const tenCount = list.filter(r => r.mode !== "all").length;
+    const allCount = list.filter(r => r.mode === "all").length;
+    return { name, count: list.length, recentAvg, previousAvg, trend, bestScore, latestScore, tenCount, allCount };
+  }).sort((a, b) => {
+    if (a.count < 2 && b.count >= 2) return 1;
+    if (a.count >= 2 && b.count < 2) return -1;
+    return a.recentAvg - b.recentAvg || b.count - a.count;
+  });
+}
+
+function renderQuizMasteryRow(q) {
+  const trendText = q.trend === null ? "資料累積中" : `${q.trend >= 0 ? "+" : ""}${q.trend} 分`;
+  const trendClass = q.trend === null ? "" : q.trend >= 0 ? "up" : "down";
+  return `<div class="quiz-mastery-row">
+    <div class="quiz-mastery-main">
+      <div class="quiz-mastery-name">${escapeHtml(q.name)}</div>
+      <div class="quiz-mastery-meta">${q.count} 回練習，10題 ${q.tenCount} 回，全題 ${q.allCount} 回</div>
+    </div>
+    <div class="quiz-mastery-scores">
+      <span class="quiz-score-pill ${scoreClass(q.recentAvg)}">近5 ${q.recentAvg}</span>
+      <span class="quiz-score-pill neutral">最佳 ${q.bestScore}</span>
+      <span class="quiz-trend ${trendClass}">${trendText}</span>
+    </div>
+  </div>`;
+}
+
+function pickFocusQuiz(quizStats) {
+  return quizStats.find(q => q.count >= 2 && q.recentAvg < 80) || quizStats.find(q => q.count >= 2) || quizStats[0] || null;
+}
+
+function progressTitle(focusQuiz, weekCount, passRate) {
+  if (focusQuiz && focusQuiz.recentAvg < 60) return `從「${focusQuiz.name}」開始加強`;
+  if (focusQuiz && focusQuiz.recentAvg < 80) return `「${focusQuiz.name}」快到穩定區`;
+  if (passRate !== null && passRate >= 80) return "模擬考表現很穩，繼續保持";
+  if (weekCount >= 5) return "本週練習量很好，進步正在累積";
+  return "依照分卷掌握度安排下一次練習";
+}
+
+function progressNote(focusQuiz, improvedQuiz, quizCount) {
+  if (!quizCount) return "先完成幾次練習，系統會整理每份題卷的掌握狀況。";
+  if (improvedQuiz) return `很棒，「${improvedQuiz.name}」最近進步 ${improvedQuiz.trend} 分，照這個節奏繼續練會越來越穩。`;
+  if (focusQuiz && focusQuiz.recentAvg < 60) return `「${focusQuiz.name}」現在是最值得投資的一卷，先練幾回小題，答對感會慢慢回來。`;
+  if (focusQuiz) return `方向很好，「${focusQuiz.name}」再多練幾回，就有機會推進到更穩定的分數。`;
+  return "每一次練習都會留下足跡，持續累積就能看見自己的進步。";
+}
+
+function nextStepText(q) {
+  if (q.recentAvg < 60) return `近 5 次平均 ${q.recentAvg} 分，先用 10 題練習找回手感；每次訂正一點，就會更接近及格。`;
+  if (q.recentAvg < 80) return `近 5 次平均 ${q.recentAvg} 分，已經在往穩定區前進；再練 2 回後可以挑戰全題。`;
+  return `近 5 次平均 ${q.recentAvg} 分，表現很穩，可以用全題模擬確認耐力與細心度。`;
+}
+
+function avgScore(list) {
+  if (!list.length) return 0;
+  return Math.round(list.reduce((sum, r) => sum + (Number(r.score) || 0), 0) / list.length);
+}
+
+function countSince(records, days) {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - days + 1);
+  return records.filter(r => {
+    const d = toDate(r.createdAt);
+    return d && d >= start;
+  }).length;
+}
+
+function calcPracticeStreak(records) {
+  const days = new Set(records.map(r => dateKey(r.createdAt)).filter(Boolean));
+  if (!days.size) return 0;
+  let cursor = new Date();
+  cursor.setHours(0, 0, 0, 0);
+  if (!days.has(dateKey(cursor))) {
+    cursor = new Date(Math.max(...[...days].map(d => new Date(d + "T00:00:00").getTime())));
+  }
+  let streak = 0;
+  while (days.has(dateKey(cursor))) {
+    streak++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
+
+function scoreClass(score) {
+  if (score >= 80) return "good";
+  if (score >= 60) return "mid";
+  return "low";
+}
+
+function scoreColor(score) {
+  if (score >= 80) return "var(--accent)";
+  if (score >= 60) return "var(--warn)";
+  return "var(--danger)";
+}
+
+function scoreBandLabel(score) {
+  if (score >= 80) return "穩定";
+  if (score >= 60) return "待加強";
+  return "優先補強";
+}
+
+function shortDate(value) {
+  const d = toDate(value);
+  if (!d) return "";
+  return `${d.getMonth() + 1}/${d.getDate()}`;
+}
+
+function dateKey(value) {
+  const d = toDate(value);
+  if (!d) return "";
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${m}-${day}`;
+}
+
+function toDate(value) {
+  if (!value) return null;
+  if (typeof value.toDate === "function") return value.toDate();
+  if (value instanceof Date) return value;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function sortTimeDesc(a, b) {
+  return timeValue(b) - timeValue(a);
+}
+
+function timeValue(value) {
+  const d = toDate(value);
+  return d ? d.getTime() : 0;
+}
+
+function escapeAttr(value) {
+  return escapeHtml(value);
+}
+
+function escapeJs(value) {
+  return String(value ?? "")
+    .replace(/\\/g, "\\\\")
+    .replace(/'/g, "\\'")
+    .replace(/\r/g, "\\r")
+    .replace(/\n/g, "\\n")
+    .replace(/</g, "\\x3C")
+    .replace(/&/g, "\\x26");
+}
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 }
 </script>
 </body>

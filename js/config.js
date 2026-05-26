@@ -12,7 +12,7 @@ export const firebaseConfig = {
 export const TEACHER_EMAIL = "istevenyu@gmail.com";
 
 // ======== 班級設定 ========
-export const CLASSES = ["201", "202", "203"];
+export const CLASSES = ["201", "202", "203", "友校"];
 
 // ======== 身份設定 ========
 export const ROLES = {

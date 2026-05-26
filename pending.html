@@ -11,7 +11,10 @@
 <div style="min-height:100vh;display:flex;flex-direction:column;background:var(--bg);">
   <div class="topbar">
     <div class="logo">國貿丙檢 <span>練習平台</span></div>
-    <button class="btn btn-sm" id="logout-btn">登出</button>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button class="btn btn-sm" id="change-password-btn">變更密碼</button>
+      <button class="btn btn-sm" id="logout-btn">登出</button>
+    </div>
   </div>
 
   <div class="pending-wrap">
@@ -34,7 +37,7 @@
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getAuth, onAuthStateChanged, signOut, updatePassword, reauthenticateWithCredential, EmailAuthProvider } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { firebaseConfig } from "./js/config.js";
 
@@ -67,6 +70,56 @@ document.getElementById("logout-btn").addEventListener("click", async () => {
   await signOut(auth);
   window.location.href = "index.html";
 });
+
+document.getElementById("change-password-btn").addEventListener("click", async () => {
+  const user = auth.currentUser;
+  if (!user?.email) { alert("請先登入後再變更密碼。"); return; }
+  const input = await requestPasswordChange();
+  if (!input) return;
+  const { currentPassword, newPassword } = input;
+  if (newPassword.length < 6) { alert("新密碼至少需要 6 個字元"); return; }
+  try {
+    const credential = EmailAuthProvider.credential(user.email, currentPassword);
+    await reauthenticateWithCredential(user, credential);
+    await updatePassword(user, newPassword);
+    alert("密碼已更新，下次請使用新密碼登入。");
+  } catch(e) {
+    alert("變更密碼失敗：" + friendlyAuthError(e));
+  }
+});
+
+function requestPasswordChange() {
+  return new Promise(resolve => {
+    const wrap = document.createElement("div");
+    wrap.className = "account-dialog-backdrop";
+    wrap.innerHTML = `
+      <div class="account-dialog">
+        <div class="account-dialog-title">變更密碼</div>
+        <div class="account-dialog-sub">請輸入目前密碼與新密碼。新密碼至少 6 個字元。</div>
+        <div class="form-row"><label class="form-label">目前密碼</label><input class="form-input" id="acct-current-pass" type="password" autocomplete="current-password"></div>
+        <div class="form-row"><label class="form-label">新密碼</label><input class="form-input" id="acct-new-pass" type="password" autocomplete="new-password"></div>
+        <div class="account-dialog-actions">
+          <button class="btn" id="acct-cancel">取消</button>
+          <button class="btn btn-primary" id="acct-save">更新密碼</button>
+        </div>
+      </div>`;
+    document.body.appendChild(wrap);
+    const close = value => { wrap.remove(); resolve(value); };
+    wrap.querySelector("#acct-cancel").addEventListener("click", () => close(null));
+    wrap.querySelector("#acct-save").addEventListener("click", () => close({
+      currentPassword: wrap.querySelector("#acct-current-pass").value,
+      newPassword: wrap.querySelector("#acct-new-pass").value
+    }));
+    wrap.querySelector("#acct-current-pass").focus();
+  });
+}
+
+function friendlyAuthError(e) {
+  if (e.code === "auth/invalid-credential" || e.code === "auth/wrong-password") return "目前密碼不正確。";
+  if (e.code === "auth/weak-password") return "新密碼強度不足，至少需要 6 個字元。";
+  if (e.code === "auth/too-many-requests") return "嘗試次數過多，請稍後再試。";
+  return e.message || "請稍後再試。";
+}
 </script>
 </body>
 </html>

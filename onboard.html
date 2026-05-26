@@ -38,7 +38,7 @@
       <!-- Step 2a: 學生資料 -->
       <div id="step-2-student" style="display:none;">
         <div style="font-size:18px;font-weight:600;margin-bottom:4px;">學生基本資料</div>
-        <div style="font-size:13px;color:var(--text3);margin-bottom:20px;">填寫完成後由老師審核，通過後即可練習</div>
+        <div style="font-size:13px;color:var(--text3);margin-bottom:20px;">填寫完成後即可開始練習，資料有誤時老師可退回重填</div>
         <div class="form-row">
           <label class="form-label">真實姓名 *</label>
           <input class="form-input" id="s-name" placeholder="請輸入真實姓名">
@@ -53,6 +53,7 @@
             <div class="class-option" id="cls-201" onclick="selectClass('201')">201</div>
             <div class="class-option" id="cls-202" onclick="selectClass('202')">202</div>
             <div class="class-option" id="cls-203" onclick="selectClass('203')">203</div>
+            <div class="class-option" id="cls-友校" onclick="selectClass('友校')">友校</div>
           </div>
         </div>
         <div class="form-row">
@@ -61,7 +62,7 @@
         </div>
         <div style="display:flex;gap:8px;margin-top:8px;">
           <button class="btn" onclick="backToStep1()">← 返回</button>
-          <button class="btn btn-primary" style="flex:1;" onclick="submitStudent()">送出申請，等待審核 →</button>
+          <button class="btn btn-primary" style="flex:1;" onclick="submitStudent()">完成設定，開始練習 →</button>
         </div>
       </div>
 
@@ -106,9 +107,9 @@
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, doc, setDoc, serverTimestamp, getDoc, collection, query, where, getDocs, limit } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { firebaseConfig } from "./js/config.js";
+import { firebaseConfig, TEACHER_EMAIL } from "./js/config.js";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -116,9 +117,11 @@ const db = getFirestore(app);
 let currentUser = null;
 let selectedRole = null;
 let selectedClass = null;
+const SCHOOL_EMAIL_DOMAIN = "cloud.ssvs.tp.edu.tw";
 
 onAuthStateChanged(auth, async (user) => {
   if (!user) { window.location.href = "index.html"; return; }
+  if (user.email === TEACHER_EMAIL) { window.location.href = "teacher.html"; return; }
   currentUser = user;
   const existing = await findExistingUser(user);
   if (existing && existing.email) {
@@ -131,6 +134,7 @@ window.selectIdentity = (role) => {
   document.getElementById("step-1").style.display = "none";
   document.getElementById("step-2-student").style.display = role === "student" ? "block" : "none";
   document.getElementById("step-2-public").style.display = role === "public" ? "block" : "none";
+  if (role === "student") autoFillStudentIdInput();
 };
 
 window.backToStep1 = () => {
@@ -148,23 +152,48 @@ window.selectClass = (cls) => {
 window.submitStudent = async () => {
   const name = document.getElementById("s-name").value.trim();
   const school = document.getElementById("s-school").value.trim();
-  const studentId = document.getElementById("s-studentid").value.trim();
+  const studentId = document.getElementById("s-studentid").value.trim() || inferStudentIdFromEmail(currentUser.email);
   if (!name) { alert("請填寫姓名"); return; }
   if (!selectedClass) { alert("請選擇班級"); return; }
+  if (requiresSchoolEmail(selectedClass) && !isSchoolEmail(currentUser.email)) {
+    alert(`201、202、203 為本校班級，請使用學校信箱登入與啟用：\n@${SCHOOL_EMAIL_DOMAIN}\n\n目前登入 Email：${currentUser.email}\n\n請登出後，改用學校信箱重新啟用。`);
+    await signOut(auth);
+    window.location.href = "index.html";
+    return;
+  }
   try {
     await setDoc(doc(db, "users", currentUser.uid), {
       name, school, studentId,
       class: selectedClass,
       email: currentUser.email,
       role: "student",
-      status: "pending", // 等待老師審核
+      status: "active",
       plan: "free",
       disabled: false,
       createdAt: serverTimestamp()
     });
-    window.location.href = "pending.html";
+    window.location.href = "student.html";
   } catch(e) { alert("儲存失敗：" + e.message); }
 };
+
+function requiresSchoolEmail(cls) {
+  return ["201", "202", "203"].includes(cls);
+}
+
+function isSchoolEmail(email) {
+  return String(email || "").toLowerCase().endsWith("@" + SCHOOL_EMAIL_DOMAIN);
+}
+
+function autoFillStudentIdInput() {
+  const input = document.getElementById("s-studentid");
+  if (!input || input.value.trim()) return;
+  input.value = inferStudentIdFromEmail(currentUser?.email);
+}
+
+function inferStudentIdFromEmail(email) {
+  const localPart = String(email || "").split("@")[0];
+  return localPart.match(/\d{5}/)?.[0] || "";
+}
 
 window.submitPublic = async () => {
   const name = document.getElementById("p-name").value.trim();

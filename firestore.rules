@@ -11,18 +11,55 @@ service cloud.firestore {
     function isOwner(uid) {
       return request.auth != null && request.auth.uid == uid;
     }
+    function myProfile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+    function hasProfile() {
+      return isLoggedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+    function isActiveProfile() {
+      return hasProfile() && myProfile().data.status == "active" && myProfile().data.disabled != true;
+    }
+    function ownsEmail() {
+      return request.auth != null && resource.data.email == request.auth.token.email;
+    }
+    function createsOwnMemberProfile() {
+      return request.resource.data.email == request.auth.token.email
+        && request.resource.data.role in ["student", "public"]
+        && request.resource.data.status in ["pending", "active"]
+        && request.resource.data.plan == "free"
+        && request.resource.data.disabled == false;
+    }
+    function keepsProtectedMemberFields() {
+      return request.resource.data.email == resource.data.email
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.status == resource.data.status
+        && request.resource.data.plan == resource.data.plan
+        && request.resource.data.disabled == resource.data.disabled;
+    }
 
     // 用戶資料
     match /users/{uid} {
-      allow read: if isLoggedIn();
-      allow create: if isOwner(uid);
-      allow update: if isOwner(uid) || isTeacher();
+      allow read: if isTeacher() || isOwner(uid) || ownsEmail();
+      allow create: if isOwner(uid) && createsOwnMemberProfile();
+      allow update: if isTeacher() || (isOwner(uid) && keepsProtectedMemberFields());
       allow delete: if isTeacher();
     }
 
     // 題卷
     match /quizzes/{quizId} {
       allow read: if isLoggedIn() && (isTeacher() || resource.data.status == 'published');
+      allow write: if isTeacher();
+    }
+
+    // 老師上傳題庫
+    match /question_banks/{questionId} {
+      allow read, write: if isTeacher();
+    }
+
+    // 題庫共同參考圖（壓縮後圖片只存一份，題卷用 assetId 引用）
+    match /question_assets/{assetId} {
+      allow read: if isLoggedIn();
       allow write: if isTeacher();
     }
 
@@ -35,13 +72,31 @@ service cloud.firestore {
 
     // 個人統計
     match /student_stats/{statId} {
-      allow read: if isLoggedIn();
-      allow write: if isLoggedIn();
+      allow read: if isTeacher() || (isLoggedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isActiveProfile() && request.resource.data.uid == request.auth.uid;
+      allow update: if isActiveProfile()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid;
+      allow delete: if isTeacher();
+    }
+
+    // 個人錯題加強資料庫（沿用既有集合名稱以保留舊資料）
+    match /fill_wrong_books/{bookId} {
+      allow read: if isTeacher() || (isLoggedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isActiveProfile() && request.resource.data.uid == request.auth.uid;
+      allow update: if isActiveProfile()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid;
+      allow delete: if isTeacher();
     }
 
     // 班級錯題統計
     match /class_errors/{errId} {
-      allow read, write: if isLoggedIn();
+      allow read: if isTeacher() || isActiveProfile();
+      allow create, update: if isActiveProfile()
+        && myProfile().data.role == "student"
+        && request.resource.data.class == myProfile().data.class;
+      allow delete: if isTeacher();
     }
   }
 }
