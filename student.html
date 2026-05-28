@@ -88,9 +88,9 @@
             <div class="action-btn" onclick="again10()"><div class="action-icon">🔄</div><div class="action-lbl">再來 10 題</div><div class="action-desc">不重複上次題目</div></div>
             <div class="action-btn" onclick="againAll()"><div class="action-icon">📋</div><div class="action-lbl">考全部</div><div class="action-desc">亂數排列全部</div></div>
             <div class="action-btn" id="wrong-btn" onclick="doWrongQ()"><div class="action-icon">🎯</div><div class="action-lbl">10題錯題加強</div><div class="action-desc" id="wrong-desc">10題練習後累積</div></div>
-            <div class="action-btn" onclick="doWrongQ('examAll','academic_choice')"><div class="action-icon">📘</div><div class="action-lbl">學科全考錯題</div><div class="action-desc">考全部後累積</div></div>
-            <div class="action-btn" onclick="doWrongQ('examAll','skill_group')"><div class="action-icon">🧩</div><div class="action-lbl">術科題組全考錯題</div><div class="action-desc">考全部後累積</div></div>
-            <div class="action-btn" onclick="doWrongQ('examAll','skill_choice')"><div class="action-icon">✅</div><div class="action-lbl">術科選擇全考錯題</div><div class="action-desc">考全部後累積</div></div>
+            <div class="action-btn exam-wrong-btn" id="exam-wrong-academic" onclick="doWrongQ('examAll','academic_choice')"><div class="action-icon">📘</div><div class="action-lbl">學科全考錯題</div><div class="action-desc">考全部後累積</div></div>
+            <div class="action-btn exam-wrong-btn" id="exam-wrong-skill-group" onclick="doWrongQ('examAll','skill_group')"><div class="action-icon">🧩</div><div class="action-lbl">術科題組全考錯題</div><div class="action-desc">考全部後累積</div></div>
+            <div class="action-btn exam-wrong-btn" id="exam-wrong-skill-choice" onclick="doWrongQ('examAll','skill_choice')"><div class="action-icon">✅</div><div class="action-lbl">術科選擇全考錯題</div><div class="action-desc">考全部後累積</div></div>
             <div class="action-btn back-btn" onclick="sShowV('sv-list')"><div class="action-icon">⬅</div><div class="action-lbl">回上一頁</div><div class="action-desc">選其他題卷</div></div>
           </div>
         </div>
@@ -625,16 +625,21 @@ window.again10 = () => {
 window.againAll = () => { selMode = "all"; window.startPractice(null, "all"); };
 window.doWrongQ = async (source = WRONG_SOURCE_PRACTICE, category = wrongCategoryForQuiz(curQuiz)) => {
   if (isSmallTestMode) return;
-  const savedWrongQs = await loadWrongQuestions(source, category);
-  if (!savedWrongQs.length) {
-    const hint = source === WRONG_SOURCE_EXAM_ALL
-      ? "請先完成一次考全部，系統才會整理這一類全考錯題加強。"
-      : "目前沒有這一類錯題需要加強。";
-    alert(hint);
-    return;
+  try {
+    const savedWrongQs = await loadWrongQuestions(source, category);
+    if (!savedWrongQs.length) {
+      const hint = source === WRONG_SOURCE_EXAM_ALL
+        ? "請先完成一次考全部，系統才會整理這一類全考錯題加強。"
+        : "目前沒有這一類錯題需要加強。";
+      alert(hint);
+      return;
+    }
+    currentWrongReviewContext = { source, category };
+    window.startPractice(savedWrongQs, isFillGroupQuiz(curQuiz) ? "fill-wrong" : "wrong-review");
+  } catch (e) {
+    console.error("讀取錯題失敗", e);
+    alert("讀取錯題失敗，請重新整理後再試；若仍發生請通知老師。");
   }
-  currentWrongReviewContext = { source, category };
-  window.startPractice(savedWrongQs, isFillGroupQuiz(curQuiz) ? "fill-wrong" : "wrong-review");
 };
 
 function updateResultActionLabels() {
@@ -657,6 +662,16 @@ function updateResultActionLabels() {
     if (wrongLabel) wrongLabel.textContent = "10題錯題加強";
     if (wrongDesc) wrongDesc.textContent = "10題練習後累積";
   }
+}
+
+function updateWrongActionButtons() {
+  const academicBtn = document.getElementById("exam-wrong-academic");
+  const skillGroupBtn = document.getElementById("exam-wrong-skill-group");
+  const skillChoiceBtn = document.getElementById("exam-wrong-skill-choice");
+  const isAcademic = quizSubjectType(curQuiz) === "academic";
+  if (academicBtn) academicBtn.style.display = isAcademic ? "" : "none";
+  if (skillGroupBtn) skillGroupBtn.style.display = isAcademic ? "none" : "";
+  if (skillChoiceBtn) skillChoiceBtn.style.display = isAcademic ? "none" : "";
 }
 
 // Keep the existing collection name so earlier fill-in wrong books remain available.
@@ -1256,11 +1271,12 @@ window.submitPractice = async () => {
   document.getElementById("sc-wrong").textContent = wc;
   document.getElementById("sc-total").textContent = practiceQs.length;
   const wb = document.getElementById("wrong-btn"); const wd = document.getElementById("wrong-desc");
+  document.querySelectorAll(".action-btn").forEach(btn => btn.style.display = "");
   updateResultActionLabels();
+  updateWrongActionButtons();
   wb.style.opacity = "1";
   wb.style.cursor = "pointer";
   wd.textContent = isFillGroupQuiz(curQuiz) ? "答對 2 次後自動移除" : "錯題答對 2 次後自動移除";
-  document.querySelectorAll(".action-btn").forEach(btn => btn.style.display = "");
   if (isSmallTestMode) {
     document.querySelectorAll(".action-btn:not(.back-btn)").forEach(btn => btn.style.display = "none");
   }

@@ -82,7 +82,9 @@ service cloud.firestore {
 
     // 個人錯題加強資料庫（沿用既有集合名稱以保留舊資料）
     match /fill_wrong_books/{bookId} {
-      allow read: if isTeacher() || (isLoggedIn() && resource.data.uid == request.auth.uid);
+      allow read: if isTeacher()
+        || (isLoggedIn() && bookId.matches(request.auth.uid + "_.*"))
+        || (isLoggedIn() && resource.data.uid == request.auth.uid);
       allow create: if isActiveProfile() && request.resource.data.uid == request.auth.uid;
       allow update: if isActiveProfile()
         && resource.data.uid == request.auth.uid
