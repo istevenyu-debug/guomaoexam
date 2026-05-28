@@ -406,14 +406,25 @@ function quizSubjectType(q) {
   return (isSkillSubjectName(q) || isMobileCardQuiz(q) || hasFillQuestions(q.questions)) ? "skill" : "academic";
 }
 
-function isSkillSubjectName(item) {
-  const text = [
+function quizNameText(item) {
+  return [
     item?.name,
     item?.bankName,
     item?.chapter,
     item?.fileName
   ].filter(Boolean).join(" ");
+}
+
+function isSkillSubjectName(item) {
+  const text = quizNameText(item);
   return /^\s*術/.test(text) || /術群選|術群充|術科選擇題|術科選選題|題組選擇題|欄位來源版|BE匯票|匯票.*題組|S\/?O欄位|SO欄位/i.test(text);
+}
+
+function skillWrongCategoryFromQuizName(quiz) {
+  const text = quizNameText(quiz);
+  if (/術選|術群選|術科選擇|術科選選/i.test(text)) return WRONG_CATEGORY_SKILL_CHOICE;
+  if (/術組|術群充|術科題組|題組|匯票.*題組/i.test(text)) return WRONG_CATEGORY_SKILL_GROUP;
+  return null;
 }
 
 function updateSubjectFilterButtons() {
@@ -669,9 +680,10 @@ function updateWrongActionButtons() {
   const skillGroupBtn = document.getElementById("exam-wrong-skill-group");
   const skillChoiceBtn = document.getElementById("exam-wrong-skill-choice");
   const isAcademic = quizSubjectType(curQuiz) === "academic";
+  const skillCategory = skillWrongCategoryFromQuizName(curQuiz) || wrongCategoryForQuiz(curQuiz);
   if (academicBtn) academicBtn.style.display = isAcademic ? "" : "none";
-  if (skillGroupBtn) skillGroupBtn.style.display = isAcademic ? "none" : "";
-  if (skillChoiceBtn) skillChoiceBtn.style.display = isAcademic ? "none" : "";
+  if (skillGroupBtn) skillGroupBtn.style.display = !isAcademic && skillCategory === WRONG_CATEGORY_SKILL_GROUP ? "" : "none";
+  if (skillChoiceBtn) skillChoiceBtn.style.display = !isAcademic && skillCategory === WRONG_CATEGORY_SKILL_CHOICE ? "" : "none";
 }
 
 // Keep the existing collection name so earlier fill-in wrong books remain available.
@@ -762,6 +774,8 @@ function wrongBookCategories() {
 
 function wrongCategoryForQuiz(quiz = curQuiz) {
   if (!quiz || quizSubjectType(quiz) === "academic") return WRONG_CATEGORY_ACADEMIC;
+  const categoryByName = skillWrongCategoryFromQuizName(quiz);
+  if (categoryByName) return categoryByName;
   if (isGroupPracticeQuiz(quiz) || isFillGroupQuiz(quiz) || hasGroupedQuestions(quiz.questions || [])) return WRONG_CATEGORY_SKILL_GROUP;
   return WRONG_CATEGORY_SKILL_CHOICE;
 }
@@ -769,6 +783,8 @@ function wrongCategoryForQuiz(quiz = curQuiz) {
 function wrongCategoryForQuestion(q, quiz = curQuiz) {
   if (q?._wrongCategory) return q._wrongCategory;
   if (!quiz || quizSubjectType(quiz) === "academic") return WRONG_CATEGORY_ACADEMIC;
+  const categoryByName = skillWrongCategoryFromQuizName(quiz);
+  if (categoryByName) return categoryByName;
   if (q?.type === "fill" || q?.questionGroup?.id || q?.questionGroup?.title || q?.groupMode === true) return WRONG_CATEGORY_SKILL_GROUP;
   return WRONG_CATEGORY_SKILL_CHOICE;
 }
