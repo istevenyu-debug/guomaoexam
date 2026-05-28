@@ -87,7 +87,10 @@
           <div class="action-grid">
             <div class="action-btn" onclick="again10()"><div class="action-icon">🔄</div><div class="action-lbl">再來 10 題</div><div class="action-desc">不重複上次題目</div></div>
             <div class="action-btn" onclick="againAll()"><div class="action-icon">📋</div><div class="action-lbl">考全部</div><div class="action-desc">亂數排列全部</div></div>
-            <div class="action-btn" id="wrong-btn" onclick="doWrongQ()"><div class="action-icon">🎯</div><div class="action-lbl">錯題加強</div><div class="action-desc" id="wrong-desc">針對本次錯題</div></div>
+            <div class="action-btn" id="wrong-btn" onclick="doWrongQ()"><div class="action-icon">🎯</div><div class="action-lbl">10題錯題加強</div><div class="action-desc" id="wrong-desc">10題練習後累積</div></div>
+            <div class="action-btn" onclick="doWrongQ('examAll','academic_choice')"><div class="action-icon">📘</div><div class="action-lbl">學科全考錯題</div><div class="action-desc">考全部後累積</div></div>
+            <div class="action-btn" onclick="doWrongQ('examAll','skill_group')"><div class="action-icon">🧩</div><div class="action-lbl">術科題組全考錯題</div><div class="action-desc">考全部後累積</div></div>
+            <div class="action-btn" onclick="doWrongQ('examAll','skill_choice')"><div class="action-icon">✅</div><div class="action-lbl">術科選擇全考錯題</div><div class="action-desc">考全部後累積</div></div>
             <div class="action-btn back-btn" onclick="sShowV('sv-list')"><div class="action-icon">⬅</div><div class="action-lbl">回上一頁</div><div class="action-desc">選其他題卷</div></div>
           </div>
         </div>
@@ -176,7 +179,13 @@ let lastFillGroupKey = "";
 let isSmallTestMode = false;
 let questionAssetCache = {};
 let subjectFilter = "all";
+let currentWrongReviewContext = null;
 const WRONG_BOOK_CORRECT_STREAK = 2;
+const WRONG_SOURCE_PRACTICE = "practice10";
+const WRONG_SOURCE_EXAM_ALL = "examAll";
+const WRONG_CATEGORY_ACADEMIC = "academic_choice";
+const WRONG_CATEGORY_SKILL_GROUP = "skill_group";
+const WRONG_CATEGORY_SKILL_CHOICE = "skill_choice";
 
 onAuthStateChanged(auth, async (user) => {
   // 開發者模式
@@ -522,6 +531,7 @@ window.startPractice = (pool, forceMode) => {
     }
     answers = {}; submitted = false; wrongQs = [];
     window._currentMode = mode;
+    if (!isWrongReviewMode(mode)) currentWrongReviewContext = null;
     renderPractice();
     sShowV("sv-practice");
   } catch (e) {
@@ -613,10 +623,17 @@ window.again10 = () => {
   selMode = 10; window.startPractice(null, 10);
 };
 window.againAll = () => { selMode = "all"; window.startPractice(null, "all"); };
-window.doWrongQ = async () => {
+window.doWrongQ = async (source = WRONG_SOURCE_PRACTICE, category = wrongCategoryForQuiz(curQuiz)) => {
   if (isSmallTestMode) return;
-  const savedWrongQs = await loadWrongQuestions();
-  if (!savedWrongQs.length) { alert("目前沒有錯題需要加強。"); return; }
+  const savedWrongQs = await loadWrongQuestions(source, category);
+  if (!savedWrongQs.length) {
+    const hint = source === WRONG_SOURCE_EXAM_ALL
+      ? "請先完成一次考全部，系統才會整理這一類全考錯題加強。"
+      : "目前沒有這一類錯題需要加強。";
+    alert(hint);
+    return;
+  }
+  currentWrongReviewContext = { source, category };
   window.startPractice(savedWrongQs, isFillGroupQuiz(curQuiz) ? "fill-wrong" : "wrong-review");
 };
 
@@ -626,12 +643,19 @@ function updateResultActionLabels() {
   if (!again) return;
   const label = again.querySelector(".action-lbl");
   const desc = again.querySelector(".action-desc");
+  const wrongBtn = document.getElementById("wrong-btn");
+  const wrongLabel = wrongBtn?.querySelector(".action-lbl");
+  const wrongDesc = wrongBtn?.querySelector(".action-desc");
   if (isGroupPracticeQuiz(curQuiz)) {
     if (label) label.textContent = "再來一題組";
     if (desc) desc.textContent = "換另一個完整題組";
+    if (wrongLabel) wrongLabel.textContent = "題組錯題加強";
+    if (wrongDesc) wrongDesc.textContent = "題組練習後累積";
   } else {
     if (label) label.textContent = "再來 10 題";
     if (desc) desc.textContent = "不重複上次題目";
+    if (wrongLabel) wrongLabel.textContent = "10題錯題加強";
+    if (wrongDesc) wrongDesc.textContent = "10題練習後累積";
   }
 }
 
@@ -647,46 +671,106 @@ function wrongQuestionKey(q) {
 async function loadWrongBook() {
   if (!currentUser || !curQuiz) return { items: {} };
   const snap = await getDoc(wrongBookRef());
-  return snap.exists() ? snap.data() : { items: {} };
+  return normalizeWrongBook(snap.exists() ? snap.data() : {});
 }
 
-async function loadWrongQuestions() {
+async function loadWrongQuestions(source = WRONG_SOURCE_PRACTICE, category = wrongCategoryForQuiz(curQuiz)) {
   const book = await loadWrongBook();
-  return Object.values(book.items || {})
+  const items = wrongBookItems(book.books, source, category);
+  return Object.values(items || {})
     .filter(item => item?.active !== false && item.question)
     .sort((a, b) => (a.groupTitle || "").localeCompare(b.groupTitle || "") || Number(a.num || 0) - Number(b.num || 0))
-    .map(item => ({ ...item.question, originalNum: item.question.originalNum ?? item.question.num }));
+    .map(item => ({
+      ...item.question,
+      originalNum: item.question.originalNum ?? item.question.num,
+      _wrongSource: source,
+      _wrongCategory: category || item.wrongCategory
+    }));
 }
 
 async function updateWrongBook(attemptResults, mode) {
-  if (!shouldUpdateWrongBook(mode)) return;
+  const source = wrongBookSourceForMode(mode);
+  if (!source) return;
   const book = await loadWrongBook();
-  const items = mergeWrongBookItems(book.items, attemptResults, isWrongReviewMode(mode));
+  const books = mergeWrongBookItems(book.books, attemptResults, {
+    source,
+    reviewCategory: currentWrongReviewContext?.category || null,
+    countCorrectStreak: isWrongReviewMode(mode)
+  });
   await setDoc(wrongBookRef(), {
     uid: currentUser.uid,
     quizId: curQuiz.id,
     quizName: curQuiz.name,
-    items,
+    books,
     updatedAt: serverTimestamp()
   });
 }
 
-function shouldUpdateWrongBook(mode) {
-  return mode === 10 || mode === "10" || mode === "group-practice" || isWrongReviewMode(mode);
+function wrongBookSourceForMode(mode) {
+  if (mode === 10 || mode === "10" || mode === "group-practice") return WRONG_SOURCE_PRACTICE;
+  if (mode === "all") return WRONG_SOURCE_EXAM_ALL;
+  if (isWrongReviewMode(mode)) return currentWrongReviewContext?.source || WRONG_SOURCE_PRACTICE;
+  return "";
 }
 
 function isWrongReviewMode(mode) {
   return mode === "wrong-review" || mode === "fill-wrong";
 }
 
-function mergeWrongBookItems(previousItems, attemptResults, countCorrectStreak = false) {
-  const items = { ...(previousItems || {}) };
+function normalizeWrongBook(book) {
+  const books = book?.books ? { ...book.books } : {};
+  if (book?.items && Object.keys(book.items).length) {
+    const legacyCategory = wrongCategoryForQuiz(curQuiz);
+    const target = wrongBookCategoryBucket(books, WRONG_SOURCE_PRACTICE, legacyCategory);
+    target.items = { ...book.items, ...(target.items || {}) };
+  }
+  return { ...book, books };
+}
+
+function wrongBookItems(books, source, category) {
+  if (!category) {
+    return wrongBookCategories().reduce((merged, cat) => ({ ...merged, ...wrongBookItems(books, source, cat) }), {});
+  }
+  return books?.[source]?.[category]?.items || {};
+}
+
+function wrongBookCategoryBucket(books, source, category) {
+  if (!books[source]) books[source] = {};
+  if (!books[source][category]) books[source][category] = { items: {} };
+  if (!books[source][category].items) books[source][category].items = {};
+  return books[source][category];
+}
+
+function wrongBookCategories() {
+  return [WRONG_CATEGORY_ACADEMIC, WRONG_CATEGORY_SKILL_GROUP, WRONG_CATEGORY_SKILL_CHOICE];
+}
+
+function wrongCategoryForQuiz(quiz = curQuiz) {
+  if (!quiz || quizSubjectType(quiz) === "academic") return WRONG_CATEGORY_ACADEMIC;
+  if (isGroupPracticeQuiz(quiz) || isFillGroupQuiz(quiz) || hasGroupedQuestions(quiz.questions || [])) return WRONG_CATEGORY_SKILL_GROUP;
+  return WRONG_CATEGORY_SKILL_CHOICE;
+}
+
+function wrongCategoryForQuestion(q, quiz = curQuiz) {
+  if (q?._wrongCategory) return q._wrongCategory;
+  if (!quiz || quizSubjectType(quiz) === "academic") return WRONG_CATEGORY_ACADEMIC;
+  if (q?.type === "fill" || q?.questionGroup?.id || q?.questionGroup?.title || q?.groupMode === true) return WRONG_CATEGORY_SKILL_GROUP;
+  return WRONG_CATEGORY_SKILL_CHOICE;
+}
+
+function mergeWrongBookItems(previousBooks, attemptResults, { source, reviewCategory = null, countCorrectStreak = false } = {}) {
+  const books = { ...(previousBooks || {}) };
   attemptResults.forEach(({ q, ok }) => {
+    const category = reviewCategory || wrongCategoryForQuestion(q);
+    const bucket = wrongBookCategoryBucket(books, source, category);
+    const items = bucket.items;
     const key = wrongQuestionKey(q);
     const prev = items[key] || {};
     if (!ok) {
       items[key] = {
         key,
+        wrongSource: source,
+        wrongCategory: category,
         active: true,
         num: q.originalNum ?? q.num,
         text: q.text,
@@ -705,7 +789,7 @@ function mergeWrongBookItems(previousItems, attemptResults, countCorrectStreak =
       else items[key] = { ...prev, correctStreak, updatedAtMillis: Date.now() };
     }
   });
-  return items;
+  return books;
 }
 
 function buildWrongQuestionSnapshot(q) {
