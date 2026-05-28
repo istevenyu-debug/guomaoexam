@@ -180,6 +180,7 @@ let isSmallTestMode = false;
 let questionAssetCache = {};
 let subjectFilter = "all";
 let currentWrongReviewContext = null;
+let lastSubmittedWrongReview = null;
 const WRONG_BOOK_CORRECT_STREAK = 2;
 const WRONG_SOURCE_PRACTICE = "practice10";
 const WRONG_SOURCE_EXAM_ALL = "examAll";
@@ -542,7 +543,10 @@ window.startPractice = (pool, forceMode) => {
     }
     answers = {}; submitted = false; wrongQs = [];
     window._currentMode = mode;
-    if (!isWrongReviewMode(mode)) currentWrongReviewContext = null;
+    if (!isWrongReviewMode(mode)) {
+      currentWrongReviewContext = null;
+      lastSubmittedWrongReview = null;
+    }
     renderPractice();
     sShowV("sv-practice");
   } catch (e) {
@@ -637,7 +641,8 @@ window.againAll = () => { selMode = "all"; window.startPractice(null, "all"); };
 window.doWrongQ = async (source = WRONG_SOURCE_PRACTICE, category = wrongCategoryForQuiz(curQuiz)) => {
   if (isSmallTestMode) return;
   try {
-    const savedWrongQs = await loadWrongQuestions(source, category);
+    const recentWrongQs = recentSubmittedWrongQuestions(source, category);
+    const savedWrongQs = recentWrongQs.length ? recentWrongQs : await loadWrongQuestions(source, category);
     if (!savedWrongQs.length) {
       const hint = source === WRONG_SOURCE_EXAM_ALL
         ? "請先完成一次考全部，系統才會整理這一類全考錯題加強。"
@@ -652,6 +657,14 @@ window.doWrongQ = async (source = WRONG_SOURCE_PRACTICE, category = wrongCategor
     alert("讀取錯題失敗，請重新整理後再試；若仍發生請通知老師。");
   }
 };
+
+function recentSubmittedWrongQuestions(source, category) {
+  if (!lastSubmittedWrongReview || !curQuiz) return [];
+  if (lastSubmittedWrongReview.quizId !== curQuiz.id) return [];
+  if (lastSubmittedWrongReview.source !== source) return [];
+  if (category && lastSubmittedWrongReview.category !== category) return [];
+  return lastSubmittedWrongReview.questions || [];
+}
 
 function updateResultActionLabels() {
   const actions = document.querySelectorAll(".action-btn");
@@ -1203,6 +1216,18 @@ window.submitPractice = async () => {
   const pct = Math.round(correct / practiceQs.length * 100);
   const wc = practiceQs.length - correct;
   const shouldSaveQuestionResults = mode === "all" || mode === "small-test" || mode === "group-practice";
+  const wrongReviewSource = wrongBookSourceForMode(mode);
+  const wrongReviewCategory = currentWrongReviewContext?.category || wrongCategoryForQuiz(curQuiz);
+  lastSubmittedWrongReview = wrongReviewSource && !isWrongReviewMode(mode) ? {
+    quizId: curQuiz.id,
+    source: wrongReviewSource,
+    category: wrongReviewCategory,
+    questions: wrongQs.map(q => ({
+      ...q,
+      _wrongSource: wrongReviewSource,
+      _wrongCategory: wrongReviewCategory
+    }))
+  } : null;
 
   // 儲存到 Firestore
   try {
