@@ -659,10 +659,9 @@ async function loadWrongQuestions() {
 }
 
 async function updateWrongBook(attemptResults, mode) {
-  const isPersistentChoicePractice = (mode === 10 || mode === "wrong-review") && !isFillGroupQuiz(curQuiz);
-  if (!isFillGroupQuiz(curQuiz) && !isPersistentChoicePractice) return;
+  if (!shouldUpdateWrongBook(mode)) return;
   const book = await loadWrongBook();
-  const items = mergeWrongBookItems(book.items, attemptResults);
+  const items = mergeWrongBookItems(book.items, attemptResults, isWrongReviewMode(mode));
   await setDoc(wrongBookRef(), {
     uid: currentUser.uid,
     quizId: curQuiz.id,
@@ -672,7 +671,15 @@ async function updateWrongBook(attemptResults, mode) {
   });
 }
 
-function mergeWrongBookItems(previousItems, attemptResults) {
+function shouldUpdateWrongBook(mode) {
+  return mode === 10 || mode === "10" || mode === "group-practice" || isWrongReviewMode(mode);
+}
+
+function isWrongReviewMode(mode) {
+  return mode === "wrong-review" || mode === "fill-wrong";
+}
+
+function mergeWrongBookItems(previousItems, attemptResults, countCorrectStreak = false) {
   const items = { ...(previousItems || {}) };
   attemptResults.forEach(({ q, ok }) => {
     const key = wrongQuestionKey(q);
@@ -692,7 +699,7 @@ function mergeWrongBookItems(previousItems, attemptResults) {
       };
       return;
     }
-    if (prev.active !== false && prev.question) {
+    if (countCorrectStreak && prev.active !== false && prev.question) {
       const correctStreak = (Number(prev.correctStreak) || 0) + 1;
       if (correctStreak >= WRONG_BOOK_CORRECT_STREAK) delete items[key];
       else items[key] = { ...prev, correctStreak, updatedAtMillis: Date.now() };
