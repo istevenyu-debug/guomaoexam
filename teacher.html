@@ -50,6 +50,7 @@
     <!-- 成績系統 -->
     <button class="nav-group-btn" onclick="window.showPanel('scores')" id="nb-scores">🏆 成績冊</button>
     <button class="nav-group-btn" onclick="window.showPanel('stats')" id="nb-stats">📉 錯題統計</button>
+    <button class="nav-group-btn" onclick="window.showPanel('presentation')" id="nb-presentation">🎤 簡報評分</button>
 
     <button class="nav-logout" onclick="doLogout()">🚪 登出</button>
   </div>
@@ -304,6 +305,22 @@
       </div>
     </div>
 
+    <div class="panel" id="panel-presentation">
+      <div class="card" style="padding:14px 16px;">
+        <div class="card-head">
+          <div>
+            <div class="card-title">簡報評分管理</div>
+            <div class="card-sub">12 組逐組評分、複評 ±10、統計時剔除最高與最低分</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+            <button class="btn btn-sm" onclick="renderPresentationPanel()">重新整理</button>
+            <button class="btn btn-sm" onclick="exportPresentationCsv()">匯出 CSV</button>
+          </div>
+        </div>
+        <div id="presentation-admin-content"><div style="font-size:13px;color:var(--text3);text-align:center;padding:20px;">載入中...</div></div>
+      </div>
+    </div>
+
   </div>
 </div>
 
@@ -321,6 +338,13 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 const OPTS = ['A','B','C','D'];
+const PRESENTATION_CRITERIA = [
+  ["content", "內容完整度"],
+  ["clarity", "表達清楚度"],
+  ["design", "簡報設計"],
+  ["teamwork", "團隊合作 / 台風"],
+  ["creativity", "創意與吸引力"]
+];
 const DOWNLOAD_TYPE_LABELS = {
   paper: "題目卷",
   answer_explanation: "答案詳解",
@@ -484,6 +508,7 @@ window.showPanel = (id) => {
   if (id === "pwd-setup") renderPasswordSetupPanel();
   if (id === "scores") renderScores();
   if (id === "stats") renderStats();
+  if (id === "presentation") renderPresentationPanel();
   if (id === "review") renderReview();
   if (id === "upload") refreshUploadNameSuggestions();
   if (id === "small-quiz") renderSmallQuizPanel();
@@ -2971,6 +2996,227 @@ window.exportPasswordSetup = async (done) => {
   a.download = done ? "password_setup_done.csv" : "password_setup_pending.csv";
   a.click();
 };
+
+let currentPresentationEvent = null;
+let currentPresentationScores = [];
+let selectedPresentationEventId = "";
+
+window.renderPresentationPanel = async () => {
+  const el = document.getElementById("presentation-admin-content");
+  el.innerHTML = '<div style="font-size:13px;color:var(--text3);text-align:center;padding:20px;">載入簡報評分資料中...</div>';
+  try {
+    const eventsSnap = await getDocs(query(collection(db, "presentation_events"), orderBy("createdAt", "desc")));
+    const events = eventsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    currentPresentationEvent = events.find(e => e.id === selectedPresentationEventId) || events.find(e => e.active) || events[0] || null;
+    if (!currentPresentationEvent) {
+      el.innerHTML = renderPresentationCreateCard();
+      return;
+    }
+    const scoresSnap = await getDocs(query(collection(db, "presentation_scores"), where("eventId", "==", currentPresentationEvent.id)));
+    currentPresentationScores = scoresSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const stats = buildPresentationStats(currentPresentationEvent, currentPresentationScores);
+    el.innerHTML = renderPresentationAdmin(currentPresentationEvent, stats, events);
+  } catch (e) {
+    console.error("簡報評分管理讀取失敗", e);
+    el.innerHTML = `<div style="color:var(--danger);text-align:center;padding:20px;">讀取失敗：${escapeHtml(e.message || e)}</div>`;
+  }
+};
+
+function renderPresentationCreateCard() {
+  return `
+    <div style="display:grid;gap:12px;">
+      <div class="form-row"><label class="form-label">比賽名稱</label><input class="form-input" id="pa-title" value="班級簡報比賽"></div>
+      <div class="form-row"><label class="form-label">班級</label>
+        <select class="form-select" id="pa-class"><option>201</option><option>202</option><option>203</option><option>友校</option><option>全部班級</option></select>
+      </div>
+      <div class="form-row"><label class="form-label">組數</label><input class="form-input" id="pa-group-count" type="number" min="1" max="30" value="12"></div>
+      <div style="font-size:13px;color:var(--text3);line-height:1.7;">評分固定為 5 項各 20 分，總分 100 分；複評可加減 10 分；統計時約 25 人評分採剔除最高 2 筆與最低 2 筆。</div>
+      <div style="text-align:right;"><button class="btn btn-primary" onclick="createPresentationEvent()">建立簡報比賽</button></div>
+    </div>`;
+}
+
+function renderPresentationAdmin(event, stats, events) {
+  const statusText = event.status === "scoring" ? `第 ${event.currentGroupNo || 1} 組評分中`
+    : event.status === "review" ? "複評開放中"
+    : event.status === "closed" ? "已結算/關閉"
+    : "尚未開始";
+  return `
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">
+      <select class="form-select" style="max-width:320px;" onchange="pickPresentationEvent(this.value)">
+        ${events.map(e => `<option value="${escapeAttr(e.id)}" ${e.id === event.id ? "selected" : ""}>${escapeHtml(e.title || "未命名")}｜${escapeHtml(e.class || "全部班級")}${e.active ? "｜目前使用" : ""}</option>`).join("")}
+      </select>
+      <button class="btn btn-sm" onclick="showPresentationCreateForm()">新增比賽</button>
+      <span style="font-size:13px;color:var(--text3);">目前狀態：${statusText}</span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+      <button class="btn btn-primary btn-sm" onclick="openPresentationGroup(1)">開始第 1 組</button>
+      <button class="btn btn-sm" onclick="openPresentationGroup(${Math.min((Number(event.currentGroupNo)||0)+1, Number(event.groupCount)||12)})">開始下一組</button>
+      <button class="btn btn-sm" onclick="closePresentationScoring()">關閉目前評分</button>
+      <button class="btn btn-sm" onclick="openPresentationReview()">開啟複評模式</button>
+      <button class="btn btn-sm" onclick="closePresentationEvent()">關閉複評/結算</button>
+      <button class="btn btn-sm" onclick="publishPresentationSummary()">更新並公開展示結果</button>
+      <button class="btn btn-sm" onclick="hidePresentationSummary()">停止展示</button>
+    </div>
+    <div class="stat-grid" style="margin-bottom:14px;">
+      <div class="stat-card"><div class="stat-num">${currentPresentationScores.length}</div><div class="stat-lbl">總評分筆數</div></div>
+      <div class="stat-card"><div class="stat-num">${stats.groups.filter(g => g.count).length}</div><div class="stat-lbl">已有評分組數</div></div>
+      <div class="stat-card"><div class="stat-num">${stats.groups[0]?.finalAvg?.toFixed(1) || "—"}</div><div class="stat-lbl">目前最高平均</div></div>
+      <div class="stat-card"><div class="stat-num">${event.showResults ? "已公開" : "未公開"}</div><div class="stat-lbl">展示狀態</div></div>
+    </div>
+    <table class="q-table" style="width:100%;margin-bottom:16px;">
+      <thead><tr><th>排名</th><th>組別</th><th style="text-align:right;">評分人數</th><th style="text-align:right;">剔除</th><th style="text-align:right;">採計</th><th style="text-align:right;">初評平均</th><th style="text-align:right;">複評調整</th><th style="text-align:right;">最終平均</th></tr></thead>
+      <tbody>${stats.groups.map(g => `<tr>
+        <td>${g.rank || "—"}</td><td>第 ${g.groupNo} 組</td><td style="text-align:right;">${g.count}</td><td style="text-align:right;">高 ${g.trimEachSide} / 低 ${g.trimEachSide}</td><td style="text-align:right;">${g.keptCount}</td><td style="text-align:right;">${g.initialAvg.toFixed(1)}</td><td style="text-align:right;">${g.adjustmentAvg >= 0 ? "+" : ""}${g.adjustmentAvg.toFixed(1)}</td><td style="text-align:right;font-weight:800;">${g.finalAvg.toFixed(1)}</td>
+      </tr>`).join("")}</tbody>
+    </table>
+    <div class="card" style="padding:12px;background:#fbfaf7;">
+      <div class="card-title" style="margin-bottom:8px;">文字回饋整理</div>
+      <div style="display:grid;gap:10px;">${renderPresentationFeedback(stats.feedbackByGroup)}</div>
+    </div>`;
+}
+
+window.showPresentationCreateForm = () => {
+  document.getElementById("presentation-admin-content").innerHTML = renderPresentationCreateCard();
+};
+
+window.createPresentationEvent = async () => {
+  const title = document.getElementById("pa-title").value.trim() || "班級簡報比賽";
+  const cls = document.getElementById("pa-class").value || "全部班級";
+  const groupCount = clampNumber(document.getElementById("pa-group-count").value, 1, 30);
+  if (currentPresentationEvent?.id) await updateDoc(doc(db, "presentation_events", currentPresentationEvent.id), { active: false, updatedAt: serverTimestamp() });
+  await addDoc(collection(db, "presentation_events"), {
+    title, class: cls, groupCount, currentGroupNo: 0, status: "draft", active: true, showResults: false,
+    criteria: Object.fromEntries(PRESENTATION_CRITERIA.map(([key, label]) => [key, { label, max: 20 }])),
+    reviewAdjustmentMin: -10, reviewAdjustmentMax: 10,
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+  });
+  renderPresentationPanel();
+};
+
+window.pickPresentationEvent = async (eventId) => {
+  selectedPresentationEventId = eventId;
+  renderPresentationPanel();
+};
+
+async function updatePresentationEventPatch(patch) {
+  if (!currentPresentationEvent?.id) return;
+  await updateDoc(doc(db, "presentation_events", currentPresentationEvent.id), { ...patch, updatedAt: serverTimestamp() });
+  renderPresentationPanel();
+}
+
+window.openPresentationGroup = (groupNo) => {
+  if (!currentPresentationEvent?.id) return;
+  const max = Number(currentPresentationEvent.groupCount) || 12;
+  updatePresentationEventPatch({ status: "scoring", currentGroupNo: clampNumber(groupNo, 1, max), active: true, showResults: false });
+};
+window.closePresentationScoring = () => updatePresentationEventPatch({ status: "draft", currentGroupNo: 0 });
+window.openPresentationReview = () => updatePresentationEventPatch({ status: "review", currentGroupNo: 0, active: true, showResults: false });
+window.closePresentationEvent = () => updatePresentationEventPatch({ status: "closed", currentGroupNo: 0, active: true });
+window.hidePresentationSummary = () => updatePresentationEventPatch({ showResults: false });
+
+window.publishPresentationSummary = async () => {
+  if (!currentPresentationEvent?.id) return;
+  const stats = buildPresentationStats(currentPresentationEvent, currentPresentationScores);
+  await updateDoc(doc(db, "presentation_events", currentPresentationEvent.id), {
+    showResults: true,
+    publicSummary: {
+      generatedAt: new Date().toISOString(),
+      groups: stats.groups.map(g => ({
+        groupNo: g.groupNo, rank: g.rank, count: g.count, trimEachSide: g.trimEachSide,
+        keptCount: g.keptCount, finalAvg: Number(g.finalAvg.toFixed(2))
+      }))
+    },
+    updatedAt: serverTimestamp()
+  });
+  alert("展示結果已更新並公開給學生端。");
+  renderPresentationPanel();
+};
+
+function buildPresentationStats(event, scores) {
+  const groupCount = Number(event.groupCount) || 12;
+  const feedbackByGroup = {};
+  const groups = Array.from({ length: groupCount }, (_, i) => {
+    const groupNo = i + 1;
+    const list = scores.filter(s => Number(s.groupNo) === groupNo);
+    feedbackByGroup[groupNo] = list;
+    const trimEachSide = presentationTrimEachSide(list.length);
+    const normalized = list.map(s => ({
+      ...s,
+      initial: clampNumber(s.total, 0, 100),
+      adjustment: clampNumber(s.adjustment || 0, -10, 10),
+      final: clampNumber(s.finalTotal ?? ((Number(s.total)||0) + (Number(s.adjustment)||0)), 0, 100)
+    })).sort((a, b) => a.final - b.final);
+    const kept = trimEachSide ? normalized.slice(trimEachSide, normalized.length - trimEachSide) : normalized;
+    return {
+      groupNo,
+      count: list.length,
+      trimEachSide,
+      keptCount: kept.length,
+      initialAvg: avg(kept.map(s => s.initial)),
+      adjustmentAvg: avg(kept.map(s => s.adjustment)),
+      finalAvg: avg(kept.map(s => s.final))
+    };
+  });
+  const ranked = groups.filter(g => g.count).sort((a, b) => b.finalAvg - a.finalAvg);
+  ranked.forEach((g, i) => { g.rank = i + 1; });
+  return { groups: groups.sort((a, b) => (a.rank || 999) - (b.rank || 999) || a.groupNo - b.groupNo), feedbackByGroup };
+}
+
+function presentationTrimEachSide(count) {
+  if (count >= 10) return 2;
+  if (count >= 6) return 1;
+  return 0;
+}
+
+function avg(nums) {
+  const clean = nums.filter(n => Number.isFinite(n));
+  return clean.length ? clean.reduce((sum, n) => sum + n, 0) / clean.length : 0;
+}
+
+function clampNumber(value, min, max) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return min;
+  return Math.max(min, Math.min(max, n));
+}
+
+function renderPresentationFeedback(feedbackByGroup) {
+  return Object.entries(feedbackByGroup).map(([groupNo, list]) => `
+    <details style="border:1px solid var(--border);border-radius:8px;padding:8px;background:white;">
+      <summary style="cursor:pointer;font-weight:700;">第 ${groupNo} 組回饋（${list.length} 筆）</summary>
+      <div style="display:grid;gap:8px;margin-top:8px;">
+        ${list.map(s => `<div style="font-size:13px;line-height:1.6;border-top:1px solid var(--border);padding-top:8px;">
+          <div style="color:var(--accent);">喜歡：${escapeHtml(s.favoritePoint || "—")}</div>
+          <div style="color:var(--text2);">建議：${escapeHtml(s.suggestionPoint || "—")}</div>
+        </div>`).join("") || '<div style="font-size:13px;color:var(--text3);">尚無回饋</div>'}
+      </div>
+    </details>`).join("");
+}
+
+window.exportPresentationCsv = () => {
+  if (!currentPresentationEvent) { alert("尚無簡報比賽資料"); return; }
+  const rows = [
+    ["組別","姓名","班級","內容完整度","表達清楚度","簡報設計","團隊合作/台風","創意與吸引力","初評總分","複評調整","最終分數","最喜歡的點","建議的點"],
+    ...currentPresentationScores.map(s => [
+      s.groupNo, s.studentName || "", s.class || "",
+      s.scores?.content ?? "", s.scores?.clarity ?? "", s.scores?.design ?? "", s.scores?.teamwork ?? "", s.scores?.creativity ?? "",
+      s.total ?? "", s.adjustment ?? 0, s.finalTotal ?? presentationScoreFinal(s),
+      s.favoritePoint || "", s.suggestionPoint || ""
+    ])
+  ];
+  const blob = new Blob(["\ufeff" + rows.map(r => r.map(csvCell).join(",")).join("\n")], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${currentPresentationEvent.title || "presentation_scores"}.csv`;
+  a.click();
+};
+
+function presentationScoreFinal(s) {
+  return clampNumber((Number(s.total) || 0) + (Number(s.adjustment) || 0), 0, 100);
+}
+
+function csvCell(value) {
+  return `"${String(value ?? "").replace(/"/g, '""')}"`;
+}
 
 function jsArg(value) {
   return `'${String(value ?? "")

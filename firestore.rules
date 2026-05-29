@@ -100,5 +100,27 @@ service cloud.firestore {
         && request.resource.data.class == myProfile().data.class;
       allow delete: if isTeacher();
     }
+
+    // 簡報比賽設定與公開摘要
+    match /presentation_events/{eventId} {
+      allow read: if isTeacher()
+        || (isActiveProfile()
+          && resource.data.active == true
+          && (resource.data.class == "全部班級" || resource.data.class == myProfile().data.class));
+      allow write: if isTeacher();
+    }
+
+    // 簡報評分：學生只能寫入與讀取自己的評分；老師可統計全班
+    match /presentation_scores/{scoreId} {
+      allow read: if isTeacher() || (isLoggedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isActiveProfile()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.class == myProfile().data.class;
+      allow update: if isActiveProfile()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.class == resource.data.class;
+      allow delete: if isTeacher();
+    }
   }
 }
