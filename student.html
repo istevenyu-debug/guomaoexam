@@ -205,6 +205,7 @@ const PRESENTATION_CRITERIA = [
   ["teamwork", "團隊合作 / 台風"],
   ["creativity", "創意與吸引力"]
 ];
+let pendingPresentationSubmit = null;
 
 onAuthStateChanged(auth, async (user) => {
   // 開發者模式
@@ -1422,10 +1423,6 @@ window.renderPresentationScoring = async () => {
     }
     const scores = await getOwnPresentationScores(event.id);
     const byGroup = new Map(scores.map(s => [Number(s.groupNo), s]));
-    if (event.status === "scoring") {
-      renderPresentationGroupForm(event, byGroup.get(Number(event.currentGroupNo)));
-      return;
-    }
     if (event.status === "review") {
       renderPresentationReviewForm(event, byGroup);
       return;
@@ -1434,38 +1431,54 @@ window.renderPresentationScoring = async () => {
       renderPresentationPublicResults(event);
       return;
     }
-    el.innerHTML = `<div style="text-align:center;color:var(--text3);padding:28px;">${escapeHtml(event.title || "簡報評分")} 尚未開放作答，請等待老師指示。</div>`;
+    if (event.status === "closed") {
+      el.innerHTML = `<div style="text-align:center;color:var(--text3);padding:28px;">${escapeHtml(event.title || "簡報評分")} 已關閉，請等待老師公開結果。</div>`;
+      return;
+    }
+    renderPresentationSequential(event, byGroup);
   } catch (e) {
     console.error("讀取簡報評分失敗", e);
     el.innerHTML = `<div style="color:var(--danger);text-align:center;padding:24px;">讀取失敗：${escapeHtml(e.message || e)}</div>`;
   }
 };
 
-function renderPresentationGroupForm(event, existing) {
-  const groupNo = Number(event.currentGroupNo) || 1;
-  const el = document.getElementById("presentation-content");
-  if (existing) {
-    el.innerHTML = `
-      <div style="text-align:center;padding:26px;">
+function renderPresentationSequential(event, byGroup) {
+  const groupCount = Number(event.groupCount) || 12;
+  const nextGroup = Array.from({ length: groupCount }, (_, i) => i + 1).find(groupNo => !byGroup.has(groupNo));
+  if (!nextGroup) {
+    document.getElementById("presentation-content").innerHTML = `
+      <div style="text-align:center;padding:28px;">
         <div style="font-size:28px;margin-bottom:8px;">✓</div>
-        <div style="font-weight:700;">第 ${groupNo} 組評分已送出</div>
-        <div style="font-size:13px;color:var(--text3);margin-top:6px;">你給的初評總分：${Number(existing.total) || 0} / 100，請等待老師開放下一組。</div>
+        <div style="font-weight:800;">你已完成 ${groupCount} 組簡報評分</div>
+        <div style="font-size:13px;color:var(--text3);margin-top:6px;">請等待老師開啟複評或公開結果。</div>
       </div>`;
     return;
   }
+  renderPresentationGroupForm(event, nextGroup, byGroup);
+}
+
+function renderPresentationGroupForm(event, groupNo, byGroup) {
+  pendingPresentationSubmit = null;
+  const el = document.getElementById("presentation-content");
+  const groupCount = Number(event.groupCount) || 12;
+  const doneCount = [...byGroup.keys()].filter(n => n >= 1 && n <= groupCount).length;
   el.innerHTML = `
     <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-end;margin-bottom:14px;">
-      <div><div style="font-size:18px;font-weight:800;">第 ${groupNo} 組簡報評分</div><div style="font-size:13px;color:var(--text3);">${escapeHtml(event.title || "簡報比賽")}｜每項 0-20 分，總分 100 分</div></div>
+      <div><div style="font-size:18px;font-weight:800;">第 ${groupNo} 組簡報評分</div><div style="font-size:13px;color:var(--text3);">${escapeHtml(event.title || "簡報比賽")}｜已完成 ${doneCount} / ${groupCount} 組｜每項 0-20 分，總分 100 分</div></div>
       <div style="font-size:22px;font-weight:800;color:var(--accent);" id="presentation-total">0 / 100</div>
     </div>
     ${PRESENTATION_CRITERIA.map(([key, label]) => `
       <div class="form-row">
         <label class="form-label">${label}（0-20）</label>
-        <input class="form-input presentation-score-input" id="ps-${key}" type="number" min="0" max="20" value="0" oninput="updatePresentationTotal()">
+        <input class="form-input presentation-score-input" id="ps-${key}" type="number" min="0" max="20" value="0" oninput="updatePresentationTotal(); resetPresentationSubmitConfirm();">
       </div>`).join("")}
-    <div class="form-row"><label class="form-label">我最喜歡的點</label><textarea class="form-input" id="ps-favorite" rows="3" placeholder="請寫出這組讓你印象最好的地方"></textarea></div>
-    <div class="form-row"><label class="form-label">我建議可以改進的點</label><textarea class="form-input" id="ps-suggestion" rows="3" placeholder="請寫出具體、友善、可執行的建議"></textarea></div>
-    <div style="text-align:right;"><button class="btn btn-primary" onclick="submitPresentationScore(${jsArg(event.id)},${groupNo})">送出第 ${groupNo} 組評分</button></div>`;
+    <div class="form-row"><label class="form-label">我最喜歡的點</label><textarea class="form-input" id="ps-favorite" rows="3" oninput="resetPresentationSubmitConfirm()" placeholder="請寫出這組讓你印象最好的地方"></textarea></div>
+    <div class="form-row"><label class="form-label">我建議可以改進的點</label><textarea class="form-input" id="ps-suggestion" rows="3" oninput="resetPresentationSubmitConfirm()" placeholder="請寫出具體、友善、可執行的建議"></textarea></div>
+    <div id="presentation-submit-hint" style="font-size:12px;color:var(--text3);text-align:right;margin-bottom:8px;">送出前會再確認一次，第二次按下才會真正送出。</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+      <button class="btn" onclick="skipPresentationSelfGroup(${jsArg(event.id)},${groupNo})">我是這一組，不自評</button>
+      <button class="btn btn-primary" id="presentation-submit-btn" onclick="submitPresentationScore(${jsArg(event.id)},${groupNo})">送出第 ${groupNo} 組評分</button>
+    </div>`;
   updatePresentationTotal();
 }
 
@@ -1475,19 +1488,62 @@ window.updatePresentationTotal = () => {
   if (el) el.textContent = `${total} / 100`;
 };
 
-window.submitPresentationScore = async (eventId, groupNo) => {
+window.resetPresentationSubmitConfirm = () => {
+  pendingPresentationSubmit = null;
+  const btn = document.getElementById("presentation-submit-btn");
+  const hint = document.getElementById("presentation-submit-hint");
+  if (btn) btn.textContent = btn.textContent.replace(/^確認送出/, "送出");
+  if (hint) {
+    hint.textContent = "送出前會再確認一次，第二次按下才會真正送出。";
+    hint.style.color = "var(--text3)";
+  }
+};
+
+function collectPresentationScorePayload(eventId, groupNo) {
   const scores = {};
   PRESENTATION_CRITERIA.forEach(([key]) => { scores[key] = clampNumber(document.getElementById(`ps-${key}`)?.value, 0, 20); });
   const total = Object.values(scores).reduce((sum, n) => sum + n, 0);
   const favoritePoint = document.getElementById("ps-favorite").value.trim();
   const suggestionPoint = document.getElementById("ps-suggestion").value.trim();
-  if (!favoritePoint || !suggestionPoint) { alert("請填寫最喜歡的點與建議的點。"); return; }
+  const signature = JSON.stringify({ scores, favoritePoint, suggestionPoint });
+  return { eventId, groupNo, scores, total, favoritePoint, suggestionPoint, signature };
+}
+
+window.submitPresentationScore = async (eventId, groupNo) => {
+  const payload = collectPresentationScorePayload(eventId, groupNo);
+  if (!payload.favoritePoint || !payload.suggestionPoint) { alert("請填寫最喜歡的點與建議的點。"); return; }
+  const pendingKey = `${eventId}_${groupNo}_${payload.signature}`;
+  if (pendingPresentationSubmit !== pendingKey) {
+    pendingPresentationSubmit = pendingKey;
+    const btn = document.getElementById("presentation-submit-btn");
+    const hint = document.getElementById("presentation-submit-hint");
+    if (btn) btn.textContent = `確認送出第 ${groupNo} 組評分`;
+    if (hint) {
+      hint.textContent = `請再按一次「確認送出」才會真正送出第 ${groupNo} 組，送出後會跳到下一組。`;
+      hint.style.color = "var(--danger)";
+    }
+    return;
+  }
   await setDoc(doc(db, "presentation_scores", presentationScoreId(eventId, groupNo)), {
     eventId, groupNo, uid: currentUser.uid, studentName: userData.name || "", class: userData.class || "",
-    scores, total, adjustment: 0, finalTotal: total, favoritePoint, suggestionPoint,
+    scores: payload.scores, total: payload.total, adjustment: 0, finalTotal: payload.total,
+    favoritePoint: payload.favoritePoint, suggestionPoint: payload.suggestionPoint, skippedSelf: false,
     submittedAt: serverTimestamp(), updatedAt: serverTimestamp()
   }, { merge: true });
+  pendingPresentationSubmit = null;
   alert(`第 ${groupNo} 組評分已送出`);
+  renderPresentationScoring();
+};
+
+window.skipPresentationSelfGroup = async (eventId, groupNo) => {
+  if (!confirm(`確認第 ${groupNo} 組是你自己的組別，要送出「不自評」並前往下一組嗎？`)) return;
+  await setDoc(doc(db, "presentation_scores", presentationScoreId(eventId, groupNo)), {
+    eventId, groupNo, uid: currentUser.uid, studentName: userData.name || "", class: userData.class || "",
+    scores: {}, total: null, adjustment: 0, finalTotal: null,
+    favoritePoint: "", suggestionPoint: "", skippedSelf: true,
+    submittedAt: serverTimestamp(), updatedAt: serverTimestamp()
+  }, { merge: true });
+  pendingPresentationSubmit = null;
   renderPresentationScoring();
 };
 
@@ -1501,6 +1557,7 @@ function renderPresentationReviewForm(event, byGroup) {
         const groupNo = i + 1;
         const score = byGroup.get(groupNo);
         if (!score) return `<div style="border:1px solid var(--border);border-radius:10px;padding:12px;color:var(--text3);">第 ${groupNo} 組：尚未初評，無法複評調整</div>`;
+        if (score.skippedSelf) return `<div style="border:1px solid var(--border);border-radius:10px;padding:12px;color:var(--text3);">第 ${groupNo} 組：自己的組別，已標記不自評</div>`;
         return `<div style="border:1px solid var(--border);border-radius:10px;padding:12px;">
           <div style="display:flex;align-items:center;gap:10px;justify-content:space-between;">
             <div><strong>第 ${groupNo} 組</strong><div style="font-size:12px;color:var(--text3);">初評 ${Number(score.total) || 0} 分，最終 <span id="pr-final-${groupNo}">${presentationFinalTotal(score.total, score.adjustment)}</span> 分</div></div>
@@ -1527,7 +1584,7 @@ window.submitPresentationReview = async (eventId, groupCount) => {
   for (let groupNo = 1; groupNo <= groupCount; groupNo++) {
     const score = byGroup.get(groupNo);
     const input = document.getElementById(`pr-adj-${groupNo}`);
-    if (!score || !input) continue;
+    if (!score || score.skippedSelf || !input) continue;
     const adjustment = clampNumber(input.value, -10, 10);
     writes.push(setDoc(doc(db, "presentation_scores", score.id), {
       adjustment,

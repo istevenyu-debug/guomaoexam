@@ -3036,7 +3036,7 @@ function renderPresentationCreateCard() {
 }
 
 function renderPresentationAdmin(event, stats, events) {
-  const statusText = event.status === "scoring" ? `第 ${event.currentGroupNo || 1} 組評分中`
+  const statusText = event.status === "scoring" || event.status === "draft" ? "學生逐組評分開放中"
     : event.status === "review" ? "複評開放中"
     : event.status === "closed" ? "已結算/關閉"
     : "尚未開始";
@@ -3049,24 +3049,23 @@ function renderPresentationAdmin(event, stats, events) {
       <span style="font-size:13px;color:var(--text3);">目前狀態：${statusText}</span>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-      <button class="btn btn-primary btn-sm" onclick="openPresentationGroup(1)">開始第 1 組</button>
-      <button class="btn btn-sm" onclick="openPresentationGroup(${Math.min((Number(event.currentGroupNo)||0)+1, Number(event.groupCount)||12)})">開始下一組</button>
-      <button class="btn btn-sm" onclick="closePresentationScoring()">關閉目前評分</button>
+      <button class="btn btn-primary btn-sm" onclick="openPresentationSelfPaced()">開放學生逐組評分</button>
+      <button class="btn btn-sm" onclick="closePresentationScoring()">暫停學生評分</button>
       <button class="btn btn-sm" onclick="openPresentationReview()">開啟複評模式</button>
       <button class="btn btn-sm" onclick="closePresentationEvent()">關閉複評/結算</button>
       <button class="btn btn-sm" onclick="publishPresentationSummary()">更新並公開展示結果</button>
       <button class="btn btn-sm" onclick="hidePresentationSummary()">停止展示</button>
     </div>
     <div class="stat-grid" style="margin-bottom:14px;">
-      <div class="stat-card"><div class="stat-num">${currentPresentationScores.length}</div><div class="stat-lbl">總評分筆數</div></div>
+      <div class="stat-card"><div class="stat-num">${currentPresentationScores.length}</div><div class="stat-lbl">總送出筆數</div></div>
       <div class="stat-card"><div class="stat-num">${stats.groups.filter(g => g.count).length}</div><div class="stat-lbl">已有評分組數</div></div>
       <div class="stat-card"><div class="stat-num">${stats.groups[0]?.finalAvg?.toFixed(1) || "—"}</div><div class="stat-lbl">目前最高平均</div></div>
       <div class="stat-card"><div class="stat-num">${event.showResults ? "已公開" : "未公開"}</div><div class="stat-lbl">展示狀態</div></div>
     </div>
     <table class="q-table" style="width:100%;margin-bottom:16px;">
-      <thead><tr><th>排名</th><th>組別</th><th style="text-align:right;">評分人數</th><th style="text-align:right;">剔除</th><th style="text-align:right;">採計</th><th style="text-align:right;">初評平均</th><th style="text-align:right;">複評調整</th><th style="text-align:right;">最終平均</th></tr></thead>
+      <thead><tr><th>排名</th><th>組別</th><th style="text-align:right;">有效評分</th><th style="text-align:right;">不自評</th><th style="text-align:right;">剔除</th><th style="text-align:right;">採計</th><th style="text-align:right;">初評平均</th><th style="text-align:right;">複評調整</th><th style="text-align:right;">最終平均</th></tr></thead>
       <tbody>${stats.groups.map(g => `<tr>
-        <td>${g.rank || "—"}</td><td>第 ${g.groupNo} 組</td><td style="text-align:right;">${g.count}</td><td style="text-align:right;">高 ${g.trimEachSide} / 低 ${g.trimEachSide}</td><td style="text-align:right;">${g.keptCount}</td><td style="text-align:right;">${g.initialAvg.toFixed(1)}</td><td style="text-align:right;">${g.adjustmentAvg >= 0 ? "+" : ""}${g.adjustmentAvg.toFixed(1)}</td><td style="text-align:right;font-weight:800;">${g.finalAvg.toFixed(1)}</td>
+        <td>${g.rank || "—"}</td><td>第 ${g.groupNo} 組</td><td style="text-align:right;">${g.count}</td><td style="text-align:right;">${g.skipCount}</td><td style="text-align:right;">高 ${g.trimEachSide} / 低 ${g.trimEachSide}</td><td style="text-align:right;">${g.keptCount}</td><td style="text-align:right;">${g.initialAvg.toFixed(1)}</td><td style="text-align:right;">${g.adjustmentAvg >= 0 ? "+" : ""}${g.adjustmentAvg.toFixed(1)}</td><td style="text-align:right;font-weight:800;">${g.finalAvg.toFixed(1)}</td>
       </tr>`).join("")}</tbody>
     </table>
     <div class="card" style="padding:12px;background:#fbfaf7;">
@@ -3109,7 +3108,8 @@ window.openPresentationGroup = (groupNo) => {
   const max = Number(currentPresentationEvent.groupCount) || 12;
   updatePresentationEventPatch({ status: "scoring", currentGroupNo: clampNumber(groupNo, 1, max), active: true, showResults: false });
 };
-window.closePresentationScoring = () => updatePresentationEventPatch({ status: "draft", currentGroupNo: 0 });
+window.openPresentationSelfPaced = () => updatePresentationEventPatch({ status: "draft", currentGroupNo: 0, active: true, showResults: false });
+window.closePresentationScoring = () => updatePresentationEventPatch({ status: "closed", currentGroupNo: 0, showResults: false });
 window.openPresentationReview = () => updatePresentationEventPatch({ status: "review", currentGroupNo: 0, active: true, showResults: false });
 window.closePresentationEvent = () => updatePresentationEventPatch({ status: "closed", currentGroupNo: 0, active: true });
 window.hidePresentationSummary = () => updatePresentationEventPatch({ showResults: false });
@@ -3123,7 +3123,7 @@ window.publishPresentationSummary = async () => {
       generatedAt: new Date().toISOString(),
       groups: stats.groups.map(g => ({
         groupNo: g.groupNo, rank: g.rank, count: g.count, trimEachSide: g.trimEachSide,
-        keptCount: g.keptCount, finalAvg: Number(g.finalAvg.toFixed(2))
+        keptCount: g.keptCount, skipCount: g.skipCount, finalAvg: Number(g.finalAvg.toFixed(2))
       }))
     },
     updatedAt: serverTimestamp()
@@ -3137,8 +3137,10 @@ function buildPresentationStats(event, scores) {
   const feedbackByGroup = {};
   const groups = Array.from({ length: groupCount }, (_, i) => {
     const groupNo = i + 1;
-    const list = scores.filter(s => Number(s.groupNo) === groupNo);
-    feedbackByGroup[groupNo] = list;
+    const allList = scores.filter(s => Number(s.groupNo) === groupNo);
+    const list = allList.filter(s => !s.skippedSelf);
+    const skipCount = allList.length - list.length;
+    feedbackByGroup[groupNo] = allList;
     const trimEachSide = presentationTrimEachSide(list.length);
     const normalized = list.map(s => ({
       ...s,
@@ -3150,6 +3152,7 @@ function buildPresentationStats(event, scores) {
     return {
       groupNo,
       count: list.length,
+      skipCount,
       trimEachSide,
       keptCount: kept.length,
       initialAvg: avg(kept.map(s => s.initial)),
@@ -3184,7 +3187,7 @@ function renderPresentationFeedback(feedbackByGroup) {
     <details style="border:1px solid var(--border);border-radius:8px;padding:8px;background:white;">
       <summary style="cursor:pointer;font-weight:700;">第 ${groupNo} 組回饋（${list.length} 筆）</summary>
       <div style="display:grid;gap:8px;margin-top:8px;">
-        ${list.map(s => `<div style="font-size:13px;line-height:1.6;border-top:1px solid var(--border);padding-top:8px;">
+        ${list.map(s => s.skippedSelf ? `<div style="font-size:13px;line-height:1.6;border-top:1px solid var(--border);padding-top:8px;color:var(--text3);">${escapeHtml(s.studentName || "學生")}：自己的組別，不自評</div>` : `<div style="font-size:13px;line-height:1.6;border-top:1px solid var(--border);padding-top:8px;">
           <div style="color:var(--accent);">喜歡：${escapeHtml(s.favoritePoint || "—")}</div>
           <div style="color:var(--text2);">建議：${escapeHtml(s.suggestionPoint || "—")}</div>
         </div>`).join("") || '<div style="font-size:13px;color:var(--text3);">尚無回饋</div>'}
@@ -3195,9 +3198,9 @@ function renderPresentationFeedback(feedbackByGroup) {
 window.exportPresentationCsv = () => {
   if (!currentPresentationEvent) { alert("尚無簡報比賽資料"); return; }
   const rows = [
-    ["組別","姓名","班級","內容完整度","表達清楚度","簡報設計","團隊合作/台風","創意與吸引力","初評總分","複評調整","最終分數","最喜歡的點","建議的點"],
+    ["組別","姓名","班級","狀態","內容完整度","表達清楚度","簡報設計","團隊合作/台風","創意與吸引力","初評總分","複評調整","最終分數","最喜歡的點","建議的點"],
     ...currentPresentationScores.map(s => [
-      s.groupNo, s.studentName || "", s.class || "",
+      s.groupNo, s.studentName || "", s.class || "", s.skippedSelf ? "不自評" : "已評分",
       s.scores?.content ?? "", s.scores?.clarity ?? "", s.scores?.design ?? "", s.scores?.teamwork ?? "", s.scores?.creativity ?? "",
       s.total ?? "", s.adjustment ?? 0, s.finalTotal ?? presentationScoreFinal(s),
       s.favoritePoint || "", s.suggestionPoint || ""
