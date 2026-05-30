@@ -109,11 +109,12 @@
         <div class="card">
           <div class="card-head">
             <div><div class="card-title" id="prev-title"></div><div class="card-sub" id="prev-meta"></div></div>
-            <div style="display:flex;gap:8px;">
-              <button class="btn btn-sm" onclick="cancelPending()">捨棄</button>
-              <button class="btn btn-primary btn-sm" id="publish-review-btn" onclick="publishQuiz()">確認發布 →</button>
-            </div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-sm" onclick="cancelPending()">捨棄</button>
+            <button class="btn btn-primary btn-sm" id="publish-review-btn" onclick="publishQuiz()">確認發布 →</button>
           </div>
+        </div>
+          <div id="review-upload-status" style="display:none;margin-bottom:12px;"></div>
           <div id="prev-qs"></div>
         </div>
       </div>
@@ -1275,6 +1276,23 @@ function setUploadStatus(message, type) {
   el.innerHTML = `${type === "loading" ? '<span class="spinner"></span>' : ""}<span>${message}</span>`;
 }
 
+function setReviewUploadStatus(message, type = "loading") {
+  const el = document.getElementById("review-upload-status");
+  if (!el) return;
+  el.style.display = "flex";
+  el.className = "status-bar " + (type === "ok" ? "st-ok" : type === "err" ? "st-err" : "st-loading");
+  el.innerHTML = `${type === "loading" ? '<span class="spinner"></span>' : ""}<span>${message}</span>`;
+}
+
+function setPublishReviewBusy(isBusy, text = "") {
+  const btn = document.getElementById("publish-review-btn");
+  if (!btn) return;
+  btn.disabled = isBusy;
+  btn.style.opacity = isBusy ? ".65" : "";
+  btn.style.cursor = isBusy ? "wait" : "";
+  if (text) btn.textContent = text;
+}
+
 function isValidSharedImage(file) {
   const allowedTypes = ["image/png", "image/jpeg", "image/webp"];
   if (!allowedTypes.includes(file.type)) {
@@ -1831,6 +1849,8 @@ function renderReview() {
   }
   document.getElementById("no-pending").style.display = "none";
   document.getElementById("has-pending").style.display = "block";
+  const reviewStatus = document.getElementById("review-upload-status");
+  if (reviewStatus) reviewStatus.style.display = "none";
   const isUpload = pq.type === "question-bank-upload";
   const isBankPreview = pq.type === "bank-preview";
   document.getElementById("pending-notice").textContent = isUpload
@@ -2130,17 +2150,34 @@ window.publishQuiz = async () => {
 };
 
 async function saveQuestionBankUpload(pq) {
-  if (pq.errors?.length) {
-    alert("目前仍有解析錯誤，請修正 Word 檔後重新上傳。");
+  const validQuestions = (pq.questions || []).filter(q => !validateParsedQuestion(q).length);
+  const invalidCount = (pq.questions || []).length - validQuestions.length;
+  if (!validQuestions.length) {
+    const msg = "目前沒有可寫入的有效題目，請修正 Word 檔後重新上傳。";
+    setReviewUploadStatus(msg, "err");
+    alert(msg);
     return;
   }
+  if (invalidCount || pq.errors?.length) {
+    const detail = (pq.errors || []).slice(0, 5).join("\n");
+    const ok = confirm(`目前解析到 ${validQuestions.length} 題可寫入，另有 ${invalidCount} 題欄位不完整或 ${pq.errors?.length || 0} 則提示。\n\n要先寫入可用題目嗎？${detail ? "\n\n前幾則提示：\n" + detail : ""}`);
+    if (!ok) {
+      setReviewUploadStatus("已取消寫入。請修正 Word 檔後可重新上傳。", "err");
+      return;
+    }
+  }
+  const questionsToSave = validQuestions;
+  const originalText = document.getElementById("publish-review-btn")?.textContent || "確認寫入題庫";
   try {
     const creator = auth.currentUser?.uid || "teacher";
+    setPublishReviewBusy(true, "寫入中...");
+    setReviewUploadStatus(pq.sharedImageFile ? "正在上傳共同參考圖..." : `正在寫入 ${questionsToSave.length} 題到題庫...`, "loading");
     setUploadStatus(pq.sharedImageFile ? "正在上傳共同參考圖..." : "正在寫入題庫...", "loading");
     const sharedImage = await uploadSharedImage(pq.sharedImageFile, pq.bankName);
-    await uploadQuestionGroupImages(pq.questions, pq.bankName);
+    await uploadQuestionGroupImages(questionsToSave, pq.bankName);
+    setReviewUploadStatus(`正在寫入 ${questionsToSave.length} 題到題庫...`, "loading");
     setUploadStatus("正在寫入題庫...", "loading");
-    await Promise.all(pq.questions.map(q => addDoc(collection(db, "question_banks"), {
+    await Promise.all(questionsToSave.map(q => addDoc(collection(db, "question_banks"), {
       chapter: pq.chapter,
       bankName: pq.bankName,
       cls: pq.cls,
@@ -2167,13 +2204,20 @@ async function saveQuestionBankUpload(pq) {
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp()
     })));
+    setReviewUploadStatus(`已寫入 ${questionsToSave.length} 題到題庫。`, "ok");
+    setUploadStatus(`已寫入 ${questionsToSave.length} 題到題庫。`, "ok");
     if (pq.sharedImagePreviewUrl) URL.revokeObjectURL(pq.sharedImagePreviewUrl);
     window._pendingQuiz = null;
     dbQuestionBanks = [];
-    alert(`✓ 已寫入題庫：「${pq.bankName}」\n可到題庫列表選擇發布練習或製作小考。`);
+    alert(`✓ 已寫入題庫：「${pq.bankName}」共 ${questionsToSave.length} 題\n可到題庫列表選擇發布練習或製作小考。`);
     window.showPanel("bank-list");
   } catch (e) {
-    alert("寫入題庫失敗：" + e.message);
+    console.error("寫入題庫失敗", e);
+    setReviewUploadStatus("寫入題庫失敗：" + (e.message || e), "err");
+    setUploadStatus("寫入題庫失敗：" + (e.message || e), "err");
+    alert("寫入題庫失敗：" + (e.message || e));
+  } finally {
+    setPublishReviewBusy(false, originalText);
   }
 }
 
