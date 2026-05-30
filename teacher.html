@@ -389,10 +389,26 @@ onAuthStateChanged(auth, async (user) => {
   }
   isDevSession = false;
   document.getElementById("teacher-name").textContent = user.displayName || user.email;
+  await ensureTeacherProfile(user);
   await loadPublishedQuizzes();
 });
 
 window.doLogout = async () => { await signOut(auth); window.location.href = "index.html"; };
+
+async function ensureTeacherProfile(user) {
+  try {
+    await setDoc(doc(db, "users", user.uid), {
+      email: user.email,
+      name: user.displayName || "老師",
+      role: "teacher",
+      status: "active",
+      disabled: false,
+      updatedAt: serverTimestamp()
+    }, { merge: true });
+  } catch (e) {
+    console.warn("老師權限資料同步失敗", e);
+  }
+}
 
 window.changePassword = async () => {
   const user = auth.currentUser;
