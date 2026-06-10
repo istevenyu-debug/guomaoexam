@@ -3,10 +3,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function isTeacher() {
-      return request.auth != null
-        && (request.auth.token.email == "istevenyu@gmail.com"
-          || (exists(/databases/$(database)/documents/users/$(request.auth.uid))
-            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "teacher"));
+      return request.auth != null && request.auth.token.email == "istevenyu@gmail.com";
     }
     function isLoggedIn() {
       return request.auth != null;
@@ -44,7 +41,7 @@ service cloud.firestore {
     // 用戶資料
     match /users/{uid} {
       allow read: if isTeacher() || isOwner(uid) || ownsEmail();
-      allow create: if isTeacher() || (isOwner(uid) && createsOwnMemberProfile());
+      allow create: if isOwner(uid) && createsOwnMemberProfile();
       allow update: if isTeacher() || (isOwner(uid) && keepsProtectedMemberFields());
       allow delete: if isTeacher();
     }
