@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {initializeTestEnvironment,assertSucceeds,assertFails} from '@firebase/rules-unit-testing';
+import {doc,getDoc,setDoc,writeBatch,serverTimestamp,collection,getDocs} from 'firebase/firestore';
+const env=await initializeTestEnvironment({projectId:'demo-te51-60',firestore:{rules:fs.readFileSync('firestore.rules','utf8')}});
+try{
+ const student=env.unauthenticatedContext().firestore();
+ const teacher=env.authenticatedContext('teacher-test',{email:'istevenyu@gmail.com'}).firestore();
+ const gate=db=>doc(db,'quizzes','trade_english_51_60_test_v1');
+ const status=(db,s)=>doc(db,'te51_60_seat_status','82A_'+s);
+ const result=(db,s)=>doc(db,'te51_60_seat_results','82A_'+s);
+ const make=(s,a=Array(20).fill('answer'))=>{let b=writeBatch(student);b.set(result(student,s),{class:'82A',seat:s,answers:a,submittedAt:serverTimestamp()});b.set(status(student,s),{submitted:true});return b.commit()};
+ assert.equal((await assertSucceeds(getDoc(gate(student)))).exists(),false);
+ assert.equal((await assertSucceeds(getDoc(status(student,'01')))).exists(),false);
+ await assertFails(make('01'));
+ await assertFails(setDoc(gate(student),{status:'published',submissionsOpen:true}));
+ await assertSucceeds(setDoc(gate(teacher),{status:'published',submissionsOpen:false}));
+ await assertFails(make('01'));
+ await assertSucceeds(setDoc(gate(teacher),{status:'published',submissionsOpen:true}));
+ await assertSucceeds(make('01'));
+ assert.equal((await assertSucceeds(getDoc(status(student,'01')))).data().submitted,true);
+ await assertFails(make('01'));
+ await assertFails(make('00'));await assertFails(make('36'));await assertFails(make('02',Array(19).fill('a')));
+ await assertFails(setDoc(status(student,'02'),{submitted:true}));
+ await assertFails(setDoc(result(student,'02'),{class:'82A',seat:'02',answers:Array(20).fill('a'),submittedAt:serverTimestamp()}));
+ await assertFails(getDoc(result(student,'01')));
+ await assertFails(getDocs(collection(student,'te51_60_seat_status')));
+ const saved=await assertSucceeds(getDoc(result(teacher,'01')));assert.equal(saved.data().answers.length,20);
+ await assertSucceeds(make('02'));
+ await assertSucceeds(setDoc(gate(teacher),{status:'published',submissionsOpen:false}));
+ await assertFails(make('03'));
+ console.log('PASS: closed gate, teacher control, valid submit, cross-device duplicate, private answers, invalid seat, incomplete batch, reclosed gate.');
+}finally{await env.cleanup()}

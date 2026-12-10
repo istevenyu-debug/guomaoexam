@@ -46,8 +46,51 @@ service cloud.firestore {
       allow delete: if isTeacher();
     }
 
+
+    // 82A 貿易英文正式小考：座號免登入，僅公開收件狀態與已繳交標記。
+    function teSeat(id) {
+      return id.matches('82A_(0[1-9]|[12][0-9]|3[0-5])');
+    }
+    function teOpen() {
+      return exists(/databases/$(database)/documents/quizzes/trade_english_51_60_test_v1)
+        && get(/databases/$(database)/documents/quizzes/trade_english_51_60_test_v1).data.status == 'published'
+        && get(/databases/$(database)/documents/quizzes/trade_english_51_60_test_v1).data.submissionsOpen == true;
+    }
+    function teAnswer(a) { return a is string && a.size() > 0 && a.size() <= 120; }
+    function teAnswers(a) {
+      return a is list && a.size() == 20
+        && teAnswer(a[0]) && teAnswer(a[1]) && teAnswer(a[2]) && teAnswer(a[3])
+        && teAnswer(a[4]) && teAnswer(a[5]) && teAnswer(a[6]) && teAnswer(a[7])
+        && teAnswer(a[8]) && teAnswer(a[9]) && teAnswer(a[10]) && teAnswer(a[11])
+        && teAnswer(a[12]) && teAnswer(a[13]) && teAnswer(a[14]) && teAnswer(a[15])
+        && teAnswer(a[16]) && teAnswer(a[17]) && teAnswer(a[18]) && teAnswer(a[19]);
+    }
+    match /te51_60_seat_status/{id} {
+      allow get: if teSeat(id);
+      allow list: if isTeacher();
+      allow create: if teSeat(id) && teOpen()
+        && request.resource.data.keys().hasOnly(['submitted'])
+        && request.resource.data.submitted == true
+        && !exists(/databases/$(database)/documents/te51_60_seat_results/$(id))
+        && existsAfter(/databases/$(database)/documents/te51_60_seat_results/$(id));
+      allow update, delete: if false;
+    }
+    match /te51_60_seat_results/{id} {
+      allow read: if isTeacher();
+      allow create: if teSeat(id) && teOpen()
+        && request.resource.data.keys().hasOnly(['class','seat','answers','submittedAt'])
+        && request.resource.data.class == '82A'
+        && id == '82A_' + request.resource.data.seat
+        && request.resource.data.submittedAt == request.time
+        && teAnswers(request.resource.data.answers)
+        && !exists(/databases/$(database)/documents/te51_60_seat_status/$(id))
+        && existsAfter(/databases/$(database)/documents/te51_60_seat_status/$(id));
+      allow update, delete: if false;
+    }
+
     // 題卷
     match /quizzes/{quizId} {
+      allow get: if quizId == 'trade_english_51_60_test_v1';
       allow read: if isLoggedIn() && (isTeacher() || resource.data.status == 'published');
       allow write: if isTeacher();
     }

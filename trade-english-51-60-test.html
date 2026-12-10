@@ -42,123 +42,100 @@ h1{font-size:24px;margin:0 0 8px}h2{font-size:19px;margin:0 0 8px}
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { firebaseConfig, TEACHER_EMAIL } from "./js/config.js";
-
-const QUIZ_ID="trade_english_51_60_test_v1";
-const RESULT_ID_PREFIX="te51_60_v1_";
+import { getFirestore, doc, getDocFromServer, onSnapshot, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { firebaseConfig } from "./js/config.js";
+const QUIZ_ID="trade_english_51_60_test_v1", CLASS="82A", TOTAL=20;
+const PRACTICE="https://istevenyu-debug.github.io/radeenglishVice50/trade-english-51-60.html?mode=student";
 const Q=[
-{id:51,zh:"應您所求，隨函附上型錄及價目表。",tpl:"As {0}, we are {1} our catalogue and price list.",ans:["requested","enclosing"]},
-{id:52,zh:"請以郵電確認訂單，並寄上裝運資訊及發票。",tpl:"Please {0} the order by email and send us the shipping information along with your {1}.",ans:["confirm","invoice"]},
-{id:53,zh:"很不幸地，沒有符合您需求的製造商。",tpl:"Unfortunately, there is no {0} that we know of who can {1} your needs.",ans:["manufacturer","meet"]},
-{id:54,zh:"檢驗人員檢視產地證明書，以確認產品的生產地。",tpl:"The {0} looked at the {1} of origin to check where the goods were produced.",ans:["inspector","certificate"]},
-{id:55,zh:"C.C.通常寫在電子郵件或商業書信下方會收到副本者名字前。",tpl:"C.C. is usually written in an email or at the end of a business letter before the names of the people who will {0} a copy.",ans:["receive"]},
-{id:56,zh:"這種產品非常熱門，很遺憾通知您，它庫存沒了。",tpl:"This line has proved so popular that we {0} to inform you that it is out of {1}.",ans:["regret","stock"]},
-{id:57,zh:"請調查此事，並將我們的訂單寄上，不要再有延遲。",tpl:"Would you please {0} this matter and send our order without further {1}.",ans:["look into","delay"]},
-{id:58,zh:"有關我們公司的任何資訊，請向他們打聽。",tpl:"Please {0} to them for any information {1} our company.",ans:["refer","concerning"]},
-{id:59,zh:"配銷的問題終於解決，然而又出現了另一個問題。",tpl:"The {0} problem has finally been {1}. However, another problem has {2}.",ans:["distribution","solved","arisen"]},
-{id:60,zh:"您的索賠已傳給保險公司了，他會很快跟您連絡。",tpl:"Your {0} has been passed on to our insurance company, who will get in {1} with you soon.",ans:["claim","touch"]}
+{id:51,zh:"應您所求，隨函附上型錄及價目表。",tpl:"As {0}, we are {1} our catalogue and price list.",blanks:2},
+{id:52,zh:"請以郵電確認訂單，並寄上裝運資訊及發票。",tpl:"Please {0} the order by email and send us the shipping information along with your {1}.",blanks:2},
+{id:53,zh:"很不幸地，沒有符合您需求的製造商。",tpl:"Unfortunately, there is no {0} that we know of who can {1} your needs.",blanks:2},
+{id:54,zh:"檢驗人員檢視產地證明書，以確認產品的生產地。",tpl:"The {0} looked at the {1} of origin to check where the goods were produced.",blanks:2},
+{id:55,zh:"C.C.通常寫在電子郵件或商業書信下方會收到副本者名字前。",tpl:"C.C. is usually written in an email or at the end of a business letter before the names of the people who will {0} a copy.",blanks:1},
+{id:56,zh:"這種產品非常熱門，很遺憾通知您，它庫存沒了。",tpl:"This line has proved so popular that we {0} to inform you that it is out of {1}.",blanks:2},
+{id:57,zh:"請調查此事，並將我們的訂單寄上，不要再有延遲。",tpl:"Would you please {0} this matter and send our order without further {1}.",blanks:2},
+{id:58,zh:"有關我們公司的任何資訊，請向他們打聽。",tpl:"Please {0} to them for any information {1} our company.",blanks:2},
+{id:59,zh:"配銷的問題終於解決，然而又出現了另一個問題。",tpl:"The {0} problem has finally been {1}. However, another problem has {2}.",blanks:3},
+{id:60,zh:"您的索賠已傳給保險公司了，他會很快跟您連絡。",tpl:"Your {0} has been passed on to our insurance company, who will get in {1} with you soon.",blanks:2}
 ];
-const TOTAL=20;
-const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
-let user=null,profile=null,answers={},idx=0,quizDoc=null;
-const $=s=>document.querySelector(s);
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const norm=s=>String(s||"").trim().toLowerCase().replace(/\s+/g," ");
-const draftKey=()=>user?"te51_60_draft_"+user.uid:"te51_60_draft_guest";
-function loadDraft(){try{answers=JSON.parse(localStorage.getItem(draftKey())||"{}")}catch{answers={}}}
-function saveDraft(){localStorage.setItem(draftKey(),JSON.stringify(answers))}
-function clearDraft(){localStorage.removeItem(draftKey())}
+
+const db=getFirestore(initializeApp(firebaseConfig));
+const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let seat="",answers={},idx=0,page="login",editing=false,sending=false,unsubs=[];
+const gateRef=doc(db,"quizzes",QUIZ_ID);
+const id=()=>CLASS+"_"+seat;
+const resultRef=()=>doc(db,"te51_60_seat_results",id());
+const markerRef=()=>doc(db,"te51_60_seat_status",id());
+const draftKey=()=>"te51_60_82A_"+seat;
 function setTop(t){$("#topState").textContent=t}
-
-onAuthStateChanged(auth,async u=>{
-  user=u;
-  if(!u){renderLogin();setTop("請登入");return}
-  if(u.email===TEACHER_EMAIL){location.href="trade-english-51-60-test-teacher.html";return}
-  profile=(await getDoc(doc(db,"users",u.uid))).data()||{};
-  loadDraft();
-  await loadGate();
-});
-
-function renderLogin(msg=""){
-  $("#app").innerHTML='<div class="card"><h1>學生登入</h1><p class="muted">使用原國貿平台帳號登入後即可進入小考。正式送出只能一次。</p>'+
-  (msg?'<div class="status closed">'+esc(msg)+'</div>':'')+
-  '<div class="login-grid"><input class="field" id="email" type="email" placeholder="Email"><input class="field" id="pwd" type="password" placeholder="密碼"><button class="btn primary" id="login">登入</button></div></div>';
-  $("#login").onclick=async()=>{try{await signInWithEmailAndPassword(auth,$("#email").value.trim(),$("#pwd").value)}catch(e){renderLogin("登入失敗，請確認 Email 與密碼。")}};
+function stopWatch(){unsubs.forEach(f=>f());unsubs=[]}
+function loadDraft(){try{answers=JSON.parse(localStorage.getItem(draftKey())||"{}")}catch{answers={}}}
+function saveDraft(){try{localStorage.setItem(draftKey(),JSON.stringify(answers))}catch{}}
+function clearDraft(){try{localStorage.removeItem(draftKey())}catch{}}
+function goLogin(message=""){
+  stopWatch();page="login";setTop("82A 班");
+  $("#app").innerHTML='<div class="card"><h1>82A 班｜學生入口</h1><p class="muted">輸入兩位數座號即可進入，不需 Email 或密碼。</p>'+(message?'<div class="status closed">'+esc(message)+'</div>':'')+'<form id="seatForm"><label for="seat"><b>座號</b></label><input class="field" id="seat" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" placeholder="例如 08" required value="'+esc(seat)+'"><button class="btn primary" type="submit">進入小考</button></form><a href="'+PRACTICE+'" class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:10px">回自主練習</a></div>';
+  $("#seatForm").onsubmit=e=>{e.preventDefault();const v=$("#seat").value.trim();if(!/^\d{1,2}$/.test(v)||+v<1||+v>35){goLogin("請輸入 01～35 的座號");return}seat=v.padStart(2,"0");loadDraft();openList()};
 }
-async function loadGate(){
-  const snap=await getDoc(doc(db,"quizzes",QUIZ_ID));
-  quizDoc=snap.exists()?snap.data():null;
-  const rs=await getDoc(doc(db,"results",RESULT_ID_PREFIX+user.uid));
-  if(rs.exists()){renderAlreadySubmitted(rs.data());setTop("已繳交");return}
-  if(!quizDoc||quizDoc.status!=="published"||quizDoc.submissionsOpen!==true){renderClosed();setTop("尚未開放");return}
-  renderStart();setTop("可作答");
-}
-function renderClosed(){
-  $("#app").innerHTML='<div class="card"><h1>目前尚未開放收件</h1><div class="status closed">老師尚未開放本次小考。請留在此頁，老師開放後按「重新檢查」即可。</div><button class="btn primary" id="reload" style="margin-top:10px">重新檢查</button><button class="btn" id="logout" style="margin-top:8px">登出</button></div>';
-  $("#reload").onclick=loadGate;$("#logout").onclick=()=>signOut(auth);
-}
-function renderStart(){
-  const filled=Object.values(answers).filter(v=>String(v).trim()).length;
-  $("#app").innerHTML='<div class="card"><h1>51–60 正式小考</h1><div class="note"><b>20 格 × 5 分＝100 分</b><br>依原題順序作答。正式送出只能一次；送出前會先進入覆核頁，可返回修改。</div><p class="muted">考生：'+esc(profile.name||user.email)+' '+esc(profile.class||"")+'</p><button class="btn primary" id="start">'+(filled?"繼續作答（已填 "+filled+" 格）":"開始作答")+'</button></div>';
-  $("#start").onclick=()=>{idx=0;renderQuestion()};
+function openList(){
+  stopWatch();page="list";setTop(CLASS+"-"+seat);
+  let gateKnown=false,markerKnown=false,isOpen=false,done=false,error="";
+  function draw(){
+    if(page!=="list")return;
+    const ready=gateKnown&&markerKnown&&!error;
+    const label=error?"無法連線":!ready?"檢查中…":done?"已繳交":isOpen?"已開放，可作答":"尚未開放";
+    const button=ready&&!done&&isOpen?'<button class="btn primary" id="start">進入作答</button>':'<button class="btn" disabled>'+esc(label)+'</button>';
+    $("#app").innerHTML='<div class="card"><h1>82A-'+esc(seat)+'</h1><p class="muted">請選擇小考卷</p><button class="btn" id="change">更換座號</button></div><div class="card"><h2>貿易英文 51–60 小考</h2><p>20 格，每格 5 分，共 100 分</p><div class="status '+(!isOpen?"closed":"")+'">'+esc(label)+'</div>'+(error?'<p class="muted">'+esc(error)+'</p><button class="btn" id="refresh">重新連線</button>':'')+'<p class="muted">送出前可覆核與修改，正式繳交僅一次。</p>'+button+'</div><a href="'+PRACTICE+'" class="btn" style="display:block;text-align:center;text-decoration:none">回自主練習</a>';
+    $("#change").onclick=()=>goLogin();
+    if($("#refresh"))$("#refresh").onclick=openList;
+    if($("#start"))$("#start").onclick=()=>{stopWatch();idx=0;editing=false;renderQuestion()};
+  }
+  draw();
+  const fail=()=>{error="請確認網路連線後重試。";draw()};
+  unsubs.push(onSnapshot(gateRef,{includeMetadataChanges:true},snap=>{if(snap.metadata.fromCache)return;gateKnown=true;isOpen=snap.exists()&&snap.data().status==="published"&&snap.data().submissionsOpen===true;draw()},fail));
+  unsubs.push(onSnapshot(markerRef(),{includeMetadataChanges:true},snap=>{if(snap.metadata.fromCache)return;markerKnown=true;done=snap.exists();if(done)clearDraft();draw()},fail));
 }
 function renderQuestion(){
-  const q=Q[idx];let blankNo=0;
-  const sentence=q.tpl.replace(/\{(\d+)\}/g,(_,n)=>{const key=q.id+"_"+n;blankNo++;return '<input class="blank" data-key="'+key+'" value="'+esc(answers[key]||"")+'" autocomplete="off" autocapitalize="none" spellcheck="false">'});
-  $("#app").innerHTML='<div class="card"><div class="progress">第 '+(idx+1)+' / 10 題｜原題 '+q.id+'</div><div class="zh">'+esc(q.zh)+'</div><div class="en">'+sentence+'</div><div class="nav"><button class="btn" id="prev">'+(idx===0?"回首頁":"上一題")+'</button><button class="btn primary" id="next">'+(idx===Q.length-1?"進入覆核":"下一題")+'</button></div></div>';
+  page="question";const q=Q[idx];
+  const sentence=q.tpl.replace(/\{(\d+)\}/g,(_,n)=>'<input class="blank" data-key="'+q.id+'_'+n+'" value="'+esc(answers[q.id+"_"+n]||"")+'" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="120">');
+  const filled=Q.reduce((sum,t)=>sum+Array.from({length:t.blanks},(_,n)=>String(answers[t.id+"_"+n]||"").trim()?1:0).reduce((x,y)=>x+y,0),0);
+  $("#app").innerHTML='<div class="card"><div class="progress">原題 '+q.id+'｜'+(idx+1)+' / 10 題｜已填 '+filled+' / 20 格</div><div class="zh">'+esc(q.zh)+'</div><div class="en">'+sentence+'</div><div class="nav"><button class="btn" id="prev">'+(idx===0?"回小考列表":"上一題")+'</button><button class="btn primary" id="next">'+(editing||idx===Q.length-1?"進入覆核":"下一題")+'</button></div><button class="btn" id="reviewNow" style="margin-top:8px">全部答案覆核</button></div>';
   document.querySelectorAll(".blank").forEach(x=>x.addEventListener("input",()=>{answers[x.dataset.key]=x.value;saveDraft()}));
-  $("#prev").onclick=()=>{if(idx===0)renderStart();else{idx--;renderQuestion()}};
-  $("#next").onclick=()=>{capture();if(idx===Q.length-1)renderReview();else{idx++;renderQuestion()}};
-  setTop((idx+1)+"/10");
+  $("#prev").onclick=()=>{capture();if(idx===0)openList();else{idx--;renderQuestion()}};
+  $("#next").onclick=()=>{capture();if(editing||idx===Q.length-1)renderReview();else{idx++;renderQuestion()}};
+  $("#reviewNow").onclick=()=>{capture();renderReview()};setTop(CLASS+"-"+seat+"｜"+(idx+1)+"/10");
 }
 function capture(){document.querySelectorAll(".blank").forEach(x=>answers[x.dataset.key]=x.value);saveDraft()}
+function values(){return Q.flatMap(q=>Array.from({length:q.blanks},(_,n)=>String(answers[q.id+"_"+n]||"").trim()))}
 function renderReview(){
-  let html="",missing=0;
+  page="review";let html="",missing=0;
   Q.forEach((q,qi)=>{
-    let chips=q.ans.map((a,n)=>{const v=String(answers[q.id+"_"+n]||"").trim();if(!v)missing++;return '<span class="answer-chip '+(!v?'empty':'')+'">'+esc(v||"未填")+'</span>'}).join("");
-    html+='<div class="review-item"><b>第 '+q.id+' 題</b><div class="review-en">'+esc(q.zh)+'</div><div>'+chips+'</div><button class="btn" style="margin-top:7px;min-height:38px" data-edit="'+qi+'">修改本題</button></div>';
+    const filled=q.tpl.replace(/\{(\d+)\}/g,(_,n)=>{const v=String(answers[q.id+"_"+n]||"").trim();if(!v)missing++;return '<span class="answer-chip '+(!v?'empty':'')+'">'+esc(v||"未填")+'</span>'});
+    html+='<div class="review-item"><b>第 '+q.id+' 題</b><div class="muted">'+esc(q.zh)+'</div><div class="review-en">'+filled+'</div><button class="btn" style="margin-top:7px;min-height:38px" data-edit="'+qi+'">修改本題</button></div>';
   });
-  $("#app").innerHTML='<div class="card"><h1>送出前覆核</h1><p class="muted">這裡只顯示你填的內容，不顯示正確答案。確認後即鎖定，不能再考。</p>'+html+'</div><div class="review-actions"><button class="btn" id="backEdit">返回修改</button><button class="btn primary" id="confirmSubmit">確認送出'+(missing?"（尚缺 "+missing+" 格）":"")+'</button></div>';
-  document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{idx=+b.dataset.edit;renderQuestion()});
-  $("#backEdit").onclick=()=>{idx=0;renderQuestion()};
-  $("#confirmSubmit").onclick=()=>confirmSubmit(missing);
-  setTop("覆核");
+  $("#app").innerHTML='<div class="card"><h1>送出前覆核</h1><p>82A-'+esc(seat)+'｜已填 '+(TOTAL-missing)+' / '+TOTAL+' 格</p><p class="muted">僅顯示自己的答案。確認送出後不可修改。</p>'+html+'</div><div class="review-actions"><button class="btn" id="backEdit">返回修改</button><button class="btn primary" id="confirmSubmit">確認送出'+(missing?"（缺 "+missing+" 格）":"")+'</button></div>';
+  document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{idx=+b.dataset.edit;editing=true;renderQuestion()});
+  $("#backEdit").onclick=()=>{idx=0;editing=false;renderQuestion()};$("#confirmSubmit").onclick=submit;setTop("覆核");
 }
-async function confirmSubmit(missing){
-  if(missing){alert("還有 "+missing+" 格未填，請先補完再送出。");return}
-  if(!confirm("確定送出？送出後不能修改，也不能再考一次。"))return;
-  const gate=await getDoc(doc(db,"quizzes",QUIZ_ID));
-  if(!gate.exists()||gate.data().submissionsOpen!==true){alert("老師目前已停止收件，請聯絡老師。");return}
-  const resultRef=doc(db,"results",RESULT_ID_PREFIX+user.uid);
-  const existing=await getDoc(resultRef);
-  if(existing.exists()){renderAlreadySubmitted(existing.data());return}
-  let correct=0,detail=[];
-  Q.forEach(q=>q.ans.forEach((a,n)=>{const v=String(answers[q.id+"_"+n]||"").trim();const ok=norm(v)===norm(a);if(ok)correct++;detail.push({questionId:q.id,blank:n+1,answer:v,correct:ok})}));
-  const score=correct*5;
+async function submit(){
+  if(sending)return;
+  const list=values();if(list.length!==TOTAL||list.some(v=>!v||v.length>120)){alert("請先完成全部 20 格。");return}
+  if(!confirm("確定送出？送出後不能修改或再次繳交。"))return;
+  sending=true;$("#confirmSubmit").disabled=true;$("#backEdit").disabled=true;
   try{
-    await setDoc(resultRef,{
-      quizId:QUIZ_ID,uid:user.uid,email:user.email,name:profile.name||"",class:profile.class||"",studentId:profile.studentId||"",
-      type:"trade_english_fill_test",title:"貿易英文 51–60 小考",score,correct,total:TOTAL,answers:detail,submittedAt:serverTimestamp()
-    });
-    clearDraft();
-    renderSubmitted();
+    const gate=await getDocFromServer(gateRef);
+    if(!gate.exists()||gate.data().status!=="published"||gate.data().submissionsOpen!==true){alert("老師目前已停止收件，答案已保留。");return}
+    const batch=writeBatch(db);
+    batch.set(resultRef(),{class:CLASS,seat,answers:list,submittedAt:serverTimestamp()});
+    batch.set(markerRef(),{submitted:true});
+    await batch.commit();clearDraft();page="done";setTop("已繳交");
+    $("#app").innerHTML='<div class="card"><div class="bigcheck">✅</div><h1 style="text-align:center">已成功送出</h1><p>82A-'+esc(seat)+'｜本次小考已鎖定。</p><button class="btn primary" id="return">回小考列表</button></div>';
+    $("#return").onclick=openList;
   }catch(e){
-    const now=await getDoc(resultRef);
-    if(now.exists())renderAlreadySubmitted(now.data());
-    else alert("送出失敗，請確認網路後再試一次。你的答案仍保留。");
-  }
+    try{const marker=await getDocFromServer(markerRef());if(marker.exists()){clearDraft();openList();return}}catch{}
+    alert("尚未成功送出。請確認老師仍開放收件及網路正常；答案已保留。");
+  }finally{sending=false;if($("#confirmSubmit"))$("#confirmSubmit").disabled=false;if($("#backEdit"))$("#backEdit").disabled=false}
 }
-function renderSubmitted(){
-  $("#app").innerHTML='<div class="card"><div class="bigcheck">✅</div><h1 style="text-align:center">已成功送出</h1><div class="status">本次小考已鎖定，不能再作答。成績由老師端查看。</div><button class="btn" id="logout" style="margin-top:10px">登出</button></div>';
-  $("#logout").onclick=()=>signOut(auth);setTop("已繳交");
-}
-function renderAlreadySubmitted(){
-  clearDraft();
-  $("#app").innerHTML='<div class="card"><div class="bigcheck">🔒</div><h1 style="text-align:center">你已經繳交過這份小考</h1><div class="status">本小考只能作答一次，系統已鎖定再次送出。</div><button class="btn" id="logout" style="margin-top:10px">登出</button></div>';
-  $("#logout").onclick=()=>signOut(auth);
-}
+goLogin();
 </script>
-</body>
-</html>
+</body></html>

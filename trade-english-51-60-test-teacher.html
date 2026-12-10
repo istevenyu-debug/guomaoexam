@@ -36,7 +36,7 @@ onAuthStateChanged(auth,async u=>{
   if(!u){renderLogin();return}
   if(u.email!==TEACHER_EMAIL){await signOut(auth);renderLogin("此頁僅供老師使用");return}
   $("#logout").style.display="inline-block";$("#logout").onclick=()=>signOut(auth);
-  await ensureQuiz();await renderTeacher();
+  try{await ensureQuiz();await renderTeacher()}catch(e){$("#app").innerHTML='<div class="card">資料庫連線失敗：'+esc(e.code||e.message)+'<button class="btn full" onclick="location.reload()">重新整理</button></div>'}
 });
 function renderLogin(msg=""){
   $("#app").innerHTML='<div class="card"><h1>老師登入</h1>'+(msg?'<p style="color:#b24535">'+esc(msg)+'</p>':'')+'<input class="field" id="email" type="email" placeholder="老師 Email" value="'+esc(TEACHER_EMAIL)+'"><input class="field" id="pwd" type="password" placeholder="密碼"><button class="btn primary full" id="google">使用 Google 帳號登入</button><p class="muted">首次登入後，此瀏覽器會保留登入狀態。</p><button class="btn full" id="login">使用原密碼登入</button><button class="btn full" id="reset" style="margin-top:8px">忘記密碼／寄送重設信</button></div>';
@@ -52,15 +52,20 @@ async function ensureQuiz(){
 }
 async function renderTeacher(){
   const ref=doc(db,"quizzes",QUIZ_ID),snap=await getDoc(ref);gate=snap.data();
-  const q=query(collection(db,"results"),where("quizId","==",QUIZ_ID));const rs=await getDocs(q);let rows=[];rs.forEach(d=>rows.push({id:d.id,...d.data()}));
+  const key=["requested","enclosing","confirm","invoice","manufacturer","meet","inspector","certificate","receive","regret","stock","look into","delay","refer","concerning","distribution","solved","arisen","claim","touch"];
+  const normalize=x=>String(x??"").trim().toLowerCase().replace(/\s+/g," ");
+  const rs=await getDocs(collection(db,"te51_60_seat_results"));let rows=[];
+  rs.forEach(d=>{const x=d.data();const correct=key.reduce((n,a,i)=>n+(normalize(x.answers?.[i])===normalize(a)?1:0),0);rows.push({id:d.id,class:x.class,studentId:x.seat,name:"",correct,score:correct*5})});
+  // Preserve earlier account-based submissions; keep them separate from 82A seat submissions.
+  // Earlier account-based results remain unchanged in their original collection.
   rows.sort((a,b)=>String(a.class||"").localeCompare(String(b.class||""))||String(a.studentId||"").localeCompare(String(b.studentId||"")));
   const scores=rows.map(r=>Number(r.score||0)),avg=scores.length?scores.reduce((a,b)=>a+b,0)/scores.length:0;
   const studentUrl=location.origin+"/trade-english-51-60-test.html";
   $("#app").innerHTML='<div class="card"><div class="gate"><div><div class="muted">收件狀態（預設關閉）</div><div class="gateState '+(gate.submissionsOpen?"open":"closed")+'">'+(gate.submissionsOpen?"● 已開放收件":"● 尚未開放")+'</div></div><button class="btn '+(gate.submissionsOpen?"close":"primary")+'" id="toggle">'+(gate.submissionsOpen?"停止收件":"開放收件")+'</button></div></div>'+
   '<div class="card"><h2>學生連結</h2><div class="linkbox">'+esc(studentUrl)+'</div><button class="btn full" id="copy" style="margin-top:8px">複製學生連結</button></div>'+
   '<div class="card"><h2>繳交狀況</h2><div class="stats"><div class="stat"><b>'+rows.length+'</b><span>已繳交</span></div><div class="stat"><b>'+avg.toFixed(1)+'</b><span>平均</span></div><div class="stat"><b>'+(scores.length?Math.max(...scores):0)+'</b><span>最高</span></div></div><button class="btn full" id="refresh">重新整理</button></div>'+
-  '<div class="card"><h2>成績明細</h2><div class="scroll"><table><thead><tr><th>班級</th><th>學號</th><th>姓名</th><th>分數</th><th>答對格</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.class||"")+'</td><td>'+esc(r.studentId||"")+'</td><td>'+esc(r.name||r.email||"")+'</td><td><b>'+esc(r.score)+'</b></td><td>'+esc(r.correct)+' / 20</td></tr>').join("")+'</tbody></table></div>'+(rows.length?"":'<p class="muted">目前尚無學生繳交。</p>')+'</div>';
-  $("#toggle").onclick=async()=>{await updateDoc(ref,{submissionsOpen:!gate.submissionsOpen,updatedAt:serverTimestamp()});await renderTeacher()};
+  '<div class="card"><h2>82A 班成績明細</h2><div class="scroll"><table><thead><tr><th>班級</th><th>座號</th><th>分數</th><th>答對格</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.class||"")+'</td><td>'+esc(r.studentId||"")+'</td><td><b>'+esc(r.score)+'</b></td><td>'+esc(r.correct)+' / 20</td></tr>').join("")+'</tbody></table></div>'+(rows.length?"":'<p class="muted">目前尚無 82A 學生繳交。</p>')+'</div>';
+  $("#toggle").onclick=async()=>{try{$("#toggle").disabled=true;await updateDoc(ref,{submissionsOpen:!gate.submissionsOpen,updatedAt:serverTimestamp()});await renderTeacher()}catch(e){alert("收件狀態未變更："+e.code);$("#toggle").disabled=false}};
   $("#refresh").onclick=renderTeacher;
   $("#copy").onclick=async()=>{try{await navigator.clipboard.writeText(studentUrl);$("#copy").textContent="已複製 ✓"}catch(e){prompt("請複製學生連結",studentUrl)}};
 }
