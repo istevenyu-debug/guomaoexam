@@ -26,8 +26,15 @@ try{
  await assertFails(getDoc(result(student,'01')));
  await assertFails(getDocs(collection(student,'te51_60_seat_status')));
  const saved=await assertSucceeds(getDoc(result(teacher,'01')));assert.equal(saved.data().answers.length,20);
- await assertSucceeds(make('02'));
+ const partial=Array(20).fill('answer');partial[16]='';
+ await assertSucceeds(make('02',partial));
+ assert.deepEqual((await getDoc(result(teacher,'02'))).data().answers,partial);
+ await assertFails(make('02'));
+ await assertSucceeds(make('04',Array(20).fill('')));
+ for(const invalid of [null,0,{},'x'.repeat(121)])await assertFails(make('05',[...partial.slice(1),invalid]));
+ await assertFails(make('05',[...partial,'']));
+ await assertSucceeds(make('05',[...partial.slice(1),'x'.repeat(120)]));
  await assertSucceeds(setDoc(gate(teacher),{status:'published',submissionsOpen:false}));
- await assertFails(make('03'));
+ await assertFails(make('03',partial));
  console.log('PASS: closed gate, teacher control, valid submit, cross-device duplicate, private answers, invalid seat, incomplete batch, reclosed gate.');
 }finally{await env.cleanup()}

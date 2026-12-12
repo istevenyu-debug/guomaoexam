@@ -85,7 +85,7 @@ function openList(){
     const ready=gateKnown&&markerKnown&&!error;
     const label=error?"無法連線":!ready?"檢查中…":done?"已繳交":isOpen?"已開放，可作答":"尚未開放";
     const button=ready&&!done&&isOpen?'<button class="btn primary" id="start">進入作答</button>':'<button class="btn" disabled>'+esc(label)+'</button>';
-    $("#app").innerHTML='<div class="card"><h1>82A-'+esc(seat)+'</h1><p class="muted">請選擇小考卷</p><button class="btn" id="change">更換座號</button></div><div class="card"><h2>貿易英文 51–60 小考</h2><p>20 格，每格 5 分，共 100 分</p><div class="status '+(!isOpen?"closed":"")+'">'+esc(label)+'</div>'+(error?'<p class="muted">'+esc(error)+'</p><button class="btn" id="refresh">重新連線</button>':'')+'<p class="muted">送出前可覆核與修改，正式繳交僅一次。</p>'+button+'</div><a href="'+PRACTICE+'" class="btn" style="display:block;text-align:center;text-decoration:none">回自主練習</a>';
+    $("#app").innerHTML='<div class="card"><h1>82A-'+esc(seat)+'</h1><p class="muted">請選擇小考卷</p><button class="btn" id="change">更換座號</button></div><div class="card"><h2>貿易英文 51–60 小考</h2><p>20 格，每格 5 分，共 100 分</p><div class="status '+(!isOpen?"closed":"")+'">'+esc(label)+'</div>'+(error?'<p class="muted">'+esc(error)+'</p><button class="btn" id="refresh">重新連線</button>':'')+'<p class="muted">可留白，每格未填計 0 分。送出前可覆核與修改，正式繳交僅一次。</p>'+button+'</div><a href="'+PRACTICE+'" class="btn" style="display:block;text-align:center;text-decoration:none">回自主練習</a>';
     $("#change").onclick=()=>goLogin();
     if($("#refresh"))$("#refresh").onclick=openList;
     if($("#start"))$("#start").onclick=()=>{stopWatch();idx=0;editing=false;renderQuestion()};
@@ -96,7 +96,7 @@ function openList(){
   unsubs.push(onSnapshot(markerRef(),{includeMetadataChanges:true},snap=>{if(snap.metadata.fromCache)return;markerKnown=true;done=snap.exists();if(done)clearDraft();draw()},fail));
 }
 function renderQuestion(){
-  page="question";const q=Q[idx];
+  page="question";window.scrollTo(0,0);const q=Q[idx];
   const sentence=q.tpl.replace(/\{(\d+)\}/g,(_,n)=>'<input class="blank" data-key="'+q.id+'_'+n+'" value="'+esc(answers[q.id+"_"+n]||"")+'" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="120">');
   const filled=Q.reduce((sum,t)=>sum+Array.from({length:t.blanks},(_,n)=>String(answers[t.id+"_"+n]||"").trim()?1:0).reduce((x,y)=>x+y,0),0);
   $("#app").innerHTML='<div class="card"><div class="progress">原題 '+q.id+'｜'+(idx+1)+' / 10 題｜已填 '+filled+' / 20 格</div><div class="zh">'+esc(q.zh)+'</div><div class="en">'+sentence+'</div><div class="nav"><button class="btn" id="prev">'+(idx===0?"回小考列表":"上一題")+'</button><button class="btn primary" id="next">'+(editing||idx===Q.length-1?"進入覆核":"下一題")+'</button></div><button class="btn" id="reviewNow" style="margin-top:8px">全部答案覆核</button></div>';
@@ -108,19 +108,25 @@ function renderQuestion(){
 function capture(){document.querySelectorAll(".blank").forEach(x=>answers[x.dataset.key]=x.value);saveDraft()}
 function values(){return Q.flatMap(q=>Array.from({length:q.blanks},(_,n)=>String(answers[q.id+"_"+n]||"").trim()))}
 function renderReview(){
-  page="review";let html="",missing=0;
+  page="review";let html="";const gaps=[];
   Q.forEach((q,qi)=>{
-    const filled=q.tpl.replace(/\{(\d+)\}/g,(_,n)=>{const v=String(answers[q.id+"_"+n]||"").trim();if(!v)missing++;return '<span class="answer-chip '+(!v?'empty':'')+'">'+esc(v||"未填")+'</span>'});
+    const filled=q.tpl.replace(/\{(\d+)\}/g,(_,n)=>{const v=String(answers[q.id+"_"+n]||"").trim();if(!v)gaps.push({qi,label:"第 "+q.id+" 題第 "+(+n+1)+" 格"});return '<span class="answer-chip '+(!v?'empty':'')+'">'+esc(v||"未填")+'</span>'});
     html+='<div class="review-item"><b>第 '+q.id+' 題</b><div class="muted">'+esc(q.zh)+'</div><div class="review-en">'+filled+'</div><button class="btn" style="margin-top:7px;min-height:38px" data-edit="'+qi+'">修改本題</button></div>';
   });
-  $("#app").innerHTML='<div class="card"><h1>送出前覆核</h1><p>82A-'+esc(seat)+'｜已填 '+(TOTAL-missing)+' / '+TOTAL+' 格</p><p class="muted">僅顯示自己的答案。確認送出後不可修改。</p>'+html+'</div><div class="review-actions"><button class="btn" id="backEdit">返回修改</button><button class="btn primary" id="confirmSubmit">確認送出'+(missing?"（缺 "+missing+" 格）":"")+'</button></div>';
+  const missing=gaps.length;
+  const summary=missing?'<section class="status closed"><b>未填 '+missing+' 格，每格計 0 分。點選可補填。</b><div>'+
+    gaps.map(g=>'<button class="btn" style="margin:4px" data-edit="'+g.qi+'">'+g.label+'</button>').join("")+'</div></section>':"";
+  $("#app").innerHTML='<div class="card"><h1>送出前覆核</h1><p>82A-'+esc(seat)+'｜已填 '+(TOTAL-missing)+' / '+TOTAL+' 格</p><p class="muted">僅顯示自己的答案。確認送出後不可修改。</p>'+summary+html+'</div><div class="review-actions"><button class="btn" id="backEdit">返回修改</button><button class="btn primary" id="confirmSubmit">確認送出'+(missing?"（缺 "+missing+" 格）":"")+'</button></div>';
   document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{idx=+b.dataset.edit;editing=true;renderQuestion()});
-  $("#backEdit").onclick=()=>{idx=0;editing=false;renderQuestion()};$("#confirmSubmit").onclick=submit;setTop("覆核");
+  $("#backEdit").onclick=()=>{idx=gaps[0]?.qi??0;editing=false;renderQuestion()};$("#confirmSubmit").onclick=submit;setTop("覆核");window.scrollTo(0,0);
 }
 async function submit(){
   if(sending)return;
-  const list=values();if(list.length!==TOTAL||list.some(v=>!v||v.length>120)){alert("請先完成全部 20 格。");return}
-  if(!confirm("確定送出？送出後不能修改或再次繳交。"))return;
+  const list=values();if(list.length!==TOTAL||list.some(v=>v.length>120)){alert("答案格式有誤，請確認共 20 格，每格最多 120 字。");return}
+  const count=list.filter(v=>!v).length;
+  const warning=count===TOTAL?"全部留白，本卷將得 0 分。":count?"未填 "+count+" 格，留白計 0 分。":"";
+  if(!confirm(warning+"確定送出？送出後不能修改或再次繳交。"))return;
+  document.querySelectorAll("[data-edit]").forEach(b=>b.disabled=true);
   sending=true;$("#confirmSubmit").disabled=true;$("#backEdit").disabled=true;
   try{
     const gate=await getDocFromServer(gateRef);
@@ -134,7 +140,7 @@ async function submit(){
   }catch(e){
     try{const marker=await getDocFromServer(markerRef());if(marker.exists()){clearDraft();openList();return}}catch{}
     alert("尚未成功送出。請確認老師仍開放收件及網路正常；答案已保留。");
-  }finally{sending=false;if($("#confirmSubmit"))$("#confirmSubmit").disabled=false;if($("#backEdit"))$("#backEdit").disabled=false}
+  }finally{sending=false;document.querySelectorAll("[data-edit]").forEach(b=>b.disabled=false);if($("#confirmSubmit"))$("#confirmSubmit").disabled=false;if($("#backEdit"))$("#backEdit").disabled=false}
 }
 goLogin();
 </script>
