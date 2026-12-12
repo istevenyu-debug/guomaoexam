@@ -55,7 +55,25 @@ async function renderTeacher(){
   const key=["requested","enclosing","confirm","invoice","manufacturer","meet","inspector","certificate","receive","regret","stock","look into","delay","refer","concerning","distribution","solved","arisen","claim","touch"];
   const normalize=x=>String(x??"").trim().toLowerCase().replace(/\s+/g," ");
   const rs=await getDocs(collection(db,"te51_60_seat_results"));let rows=[];
-  rs.forEach(d=>{const x=d.data();const correct=key.reduce((n,a,i)=>n+(normalize(x.answers?.[i])===normalize(a)?1:0),0);rows.push({id:d.id,class:x.class,studentId:x.seat,name:"",correct,score:correct*5})});
+  const stats=[2,2,2,2,1,2,2,2,3,2].flatMap((count,i)=>
+    Array.from({length:count},(_,j)=>({label:(51+i)+"-"+(j+1),wrong:0,blank:0})));
+  rs.forEach(d=>{
+    const x=d.data();
+    let correct=0,blank=0;
+    key.forEach((answer,i)=>{
+      const value=normalize(x.answers?.[i]);
+      if(value===normalize(answer)) correct++;
+      else {
+        stats[i].wrong++;
+        if(!value){stats[i].blank++;blank++}
+      }
+    });
+    rows.push({id:d.id,class:x.class,studentId:x.seat,blank,correct,score:correct*5});
+  });
+  const report='<div class="card"><h2>逐格錯題統計</h2><p class="muted">題號－格次。答錯人數含留白，錯誤率以已繳交人數計算。</p>'+
+    '<div class="scroll"><table><thead><tr><th>題－格</th><th>答錯</th><th>其中留白</th><th>錯誤率</th></tr></thead><tbody>'+
+    stats.map(t=>'<tr><td>'+t.label+'</td><td>'+t.wrong+'</td><td>'+t.blank+'</td><td>'+(rows.length?(100*t.wrong/rows.length).toFixed(1)+'%':'—')+'</td></tr>').join("")+
+    '</tbody></table></div></div>';
   // Preserve earlier account-based submissions; keep them separate from 82A seat submissions.
   // Earlier account-based results remain unchanged in their original collection.
   rows.sort((a,b)=>String(a.class||"").localeCompare(String(b.class||""))||String(a.studentId||"").localeCompare(String(b.studentId||"")));
@@ -64,7 +82,7 @@ async function renderTeacher(){
   $("#app").innerHTML='<div class="card"><div class="gate"><div><div class="muted">收件狀態（預設關閉）</div><div class="gateState '+(gate.submissionsOpen?"open":"closed")+'">'+(gate.submissionsOpen?"● 已開放收件":"● 尚未開放")+'</div></div><button class="btn '+(gate.submissionsOpen?"close":"primary")+'" id="toggle">'+(gate.submissionsOpen?"停止收件":"開放收件")+'</button></div></div>'+
   '<div class="card"><h2>學生連結</h2><div class="linkbox">'+esc(studentUrl)+'</div><button class="btn full" id="copy" style="margin-top:8px">複製學生連結</button></div>'+
   '<div class="card"><h2>繳交狀況</h2><div class="stats"><div class="stat"><b>'+rows.length+'</b><span>已繳交</span></div><div class="stat"><b>'+avg.toFixed(1)+'</b><span>平均</span></div><div class="stat"><b>'+(scores.length?Math.max(...scores):0)+'</b><span>最高</span></div></div><button class="btn full" id="refresh">重新整理</button></div>'+
-  '<div class="card"><h2>82A 班成績明細</h2><div class="scroll"><table><thead><tr><th>班級</th><th>座號</th><th>分數</th><th>答對格</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.class||"")+'</td><td>'+esc(r.studentId||"")+'</td><td><b>'+esc(r.score)+'</b></td><td>'+esc(r.correct)+' / 20</td></tr>').join("")+'</tbody></table></div>'+(rows.length?"":'<p class="muted">目前尚無 82A 學生繳交。</p>')+'</div>';
+  '<div class="card"><h2>82A 班成績明細</h2><div class="scroll"><table><thead><tr><th>班級</th><th>座號</th><th>分數</th><th>答對格</th><th>留白</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.class||"")+'</td><td>'+esc(r.studentId||"")+'</td><td><b>'+esc(r.score)+'</b></td><td>'+esc(r.correct)+' / 20</td><td>'+r.blank+'</td></tr>').join("")+'</tbody></table></div>'+(rows.length?"":'<p class="muted">目前尚無 82A 學生繳交。</p>')+'</div>'+report;
   $("#toggle").onclick=async()=>{try{$("#toggle").disabled=true;await updateDoc(ref,{submissionsOpen:!gate.submissionsOpen,updatedAt:serverTimestamp()});await renderTeacher()}catch(e){alert("收件狀態未變更："+e.code);$("#toggle").disabled=false}};
   $("#refresh").onclick=renderTeacher;
   $("#copy").onclick=async()=>{try{await navigator.clipboard.writeText(studentUrl);$("#copy").textContent="已複製 ✓"}catch(e){prompt("請複製學生連結",studentUrl)}};

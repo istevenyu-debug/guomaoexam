@@ -25,6 +25,7 @@
     ],
     "ignore": [
       "firebase.json",
+      "tests/**",
       "**/.*",
       "**/node_modules/**",
       "**/*.bat",
